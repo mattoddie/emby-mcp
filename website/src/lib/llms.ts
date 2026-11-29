@@ -10,7 +10,7 @@ export const NAME = "emby-mcp";
 export const GITHUB = `https://github.com/mattoddie/${NAME}`;
 // The landing page's meta description, and the summary at the top of /llms.txt.
 export const DESCRIPTION =
-  "An open-source MCP server for Emby media servers. Ask Claude and other AI assistants what's in your film and TV library, what's unwatched or playing now, and let them tag films in bulk, build collections and playlists and tidy metadata when you allow it. Runs from Homebrew, in Docker or in Claude Desktop.";
+  "Open-source Emby MCP server: ask Claude and other AI assistants about your film and TV library, and let them tag films and build collections when you allow it.";
 
 // The sidebar's order. Pages not listed here follow, in file order.
 const ORDER = ["", "getting-started", "clients", "configuration", "usage", "tools", "deployment", "security", "compatibility", "troubleshooting"];
