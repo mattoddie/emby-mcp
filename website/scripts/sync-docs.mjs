@@ -41,6 +41,59 @@ for (const [file, slug] of wanted) {
   else console.warn(`sync-docs: warning: ${file} not found, skipping /docs/${slug ? `${slug}/` : ""}`);
 }
 
+/**
+ * Search-result text for the main pages, by slug. Without an entry, a page's
+ * description is its first paragraph, which often reads badly out of context.
+ * Keep descriptions under 160 characters and say what someone searching would
+ * want to find.
+ */
+const SEO = {
+  "": {
+    title: "emby-mcp documentation: the Emby MCP server",
+    description:
+      "Documentation for emby-mcp, the open-source MCP server for Emby: setup, MCP clients, configuration, every tool, security and troubleshooting.",
+  },
+  "getting-started": {
+    title: "Getting started with the Emby MCP server | emby-mcp",
+    description:
+      "Set up emby-mcp, the Emby MCP server, in about ten minutes: create an Emby API key, run it with Homebrew or Docker, connect Claude and ask a first question.",
+  },
+  clients: {
+    title: "Connect Claude and other MCP clients to Emby | emby-mcp",
+    description:
+      "Connect emby-mcp to Claude Code, Claude Desktop, VS Code, Cursor or Codex, over Streamable HTTP or stdio, with Docker, a local binary or the Desktop extension.",
+  },
+  configuration: {
+    description:
+      "Every emby-mcp setting: Emby server URL and API key, https certificates, write and delete switches, audit log, timeouts, transport, toolsets and Docker secrets.",
+  },
+  usage: {
+    description:
+      "Example questions to ask about your Emby library, the built-in prompts, and how tagging, collections, playlists, metadata edits and dry runs work, with tips.",
+  },
+  tools: {
+    title: "Emby MCP tool reference | emby-mcp",
+    description:
+      "Every emby-mcp tool and prompt with its arguments: library search, metadata and tags, collections, playlists, users, the server and the raw Emby API tool.",
+  },
+  deployment: {
+    description:
+      "Run emby-mcp well: Docker Compose, image tags and upgrades, building from source, TLS behind a reverse proxy, hardening, and Homebrew or release binaries.",
+  },
+  security: {
+    description:
+      "How emby-mcp keeps your Emby server safe: read-only by default, write and delete switches, dry runs, endpoint auth, audit logs and recommended setups.",
+  },
+  compatibility: {
+    description:
+      "Emby Server versions emby-mcp works with (tested on 4.10), what it can read and change, what it doesn't cover, and why Jellyfin isn't supported.",
+  },
+  troubleshooting: {
+    description:
+      "Fix common emby-mcp problems: clients that can't connect, Emby unreachable or rejecting the API key, certificate errors, missing tools and odd-looking results.",
+  },
+};
+
 const ALERTS = {
   NOTE: "note",
   TIP: "tip",
@@ -110,11 +163,18 @@ function convert(file, slug) {
   const firstParagraph = md.split("\n\n").find((p) => p.trim() && !/^[#|<:`-]/.test(p.trim()));
   let description = firstParagraph ? plain(firstParagraph) : "";
   if (description.length > 160) description = `${description.slice(0, 157).replace(/\s+\S*$/, "")}…`;
+  const seo = SEO[slug] ?? {};
+  if (seo.description) {
+    if (seo.description.length > 160) throw new Error(`${file}: SEO description is over 160 characters`);
+    description = seo.description;
+  }
 
   const frontmatter = [
     "---",
     `title: ${JSON.stringify(title)}`,
     description && `description: ${JSON.stringify(description)}`,
+    // Starlight lets a page's own <title> replace the default "Title | emby-mcp".
+    seo.title && `head:\n  - tag: title\n    content: ${JSON.stringify(seo.title)}`,
     `editUrl: ${JSON.stringify(`${GITHUB}/edit/main/${file}`)}`,
     "---",
     `<!-- Generated from ${file} by scripts/sync-docs.mjs. Edit that file instead. -->`,
