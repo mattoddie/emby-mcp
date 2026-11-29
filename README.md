@@ -6,7 +6,7 @@
 
 **Your film library, finally in order.**
 
-An open-source [Model Context Protocol](https://modelcontextprotocol.io) server for **Emby**, the personal media server. It lets Claude and other AI assistants search your films and series, see what's new, unwatched or playing now, and, if you allow it, tag films in bulk, build collections and playlists, fix metadata and mark things watched, all from one small Docker container.
+An open-source [Model Context Protocol](https://modelcontextprotocol.io) server for **Emby**, the personal media server. It lets Claude and other AI assistants search your films and series, see what's new, unwatched or playing now, and, if you allow it, tag films in bulk, build collections and playlists, fix metadata and mark things watched. Install it with Homebrew, run it in Docker, or add it to Claude Desktop in one click.
 
 [![CI](https://github.com/mattoddie/emby-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/mattoddie/emby-mcp/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/mattoddie/emby-mcp?sort=semver)](https://github.com/mattoddie/emby-mcp/releases)
@@ -40,7 +40,11 @@ Ask about your library in plain English. The assistant picks from **34 tools** t
 
 ## Highlights
 
-- **🐳 Docker-first and tiny.** One image (`ghcr.io/mattoddie/emby-mcp`) for `linux/amd64` and `linux/arm64`, about 21 MB. It's a single static Go binary on a distroless base, with no shell or package manager, running as a non-root user. It keeps no state, so it needs no volume. It serves Streamable HTTP for a long-running service, or stdio for `docker run -i`. For Claude Desktop there's also a one-click extension bundle (`.mcpb`) that needs no Docker, and each release has plain binaries for macOS, Linux and Windows on `amd64` and `arm64`.
+- **📦 Install it your way.** It's a single static Go binary with no dependencies, and it keeps no state:
+  - `brew install mattoddie/tap/emby-mcp` on macOS or Linux.
+  - A tiny Docker image (`ghcr.io/mattoddie/emby-mcp`, about 21 MB) for `linux/amd64` and `linux/arm64`, on a distroless base with no shell or package manager, running as a non-root user and needing no volume. It serves Streamable HTTP for a long-running service.
+  - A one-click extension bundle (`.mcpb`) for Claude Desktop.
+  - Plain binaries for macOS, Linux and Windows on `amd64` and `arm64`.
 - **🛡️ Safe by default.** The server is read-only unless you turn on writes, and deleting collections and playlists is a second switch on top. The delete tools never touch media files. Tools that aren't allowed aren't registered at all, a "replace all" metadata refresh needs an explicit confirmation, and every tool that changes something can show you the change first with a dry run.
 - **🏷️ Made for curation.** Tag hundreds of films in one call, find what's still untagged, rename or merge tags, build collections and playlists, and lock fields so a metadata refresh doesn't undo your work.
 - **🏠 Private.** It talks only to your own Emby server, with an API key you create in the Emby dashboard. No cloud service or extra account is involved.
@@ -49,15 +53,30 @@ Ask about your library in plain English. The assistant picks from **34 tools** t
 
 ## Quick start
 
-**Using Claude Desktop?** Skip Docker: download the extension bundle (`.mcpb`) for your computer from the [latest release](https://github.com/mattoddie/emby-mcp/releases/latest), open it to install, and fill in your Emby server's address and an API key. See [Claude Desktop](docs/clients.md#claude-desktop).
-
-emby-mcp is listed in the [MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.mattoddie/emby-mcp`, so clients that browse the registry can install it (the Docker image in stdio mode, or the bundle). See [From the MCP Registry](docs/clients.md#from-the-mcp-registry).
-
-Otherwise, you need Docker, an Emby server you're an administrator of, and an MCP client such as [Claude Code](https://claude.com/claude-code).
+You need an Emby server you're an administrator of and an MCP client such as [Claude Code](https://claude.com/claude-code).
 
 **1. Create an API key.** In the Emby dashboard, open **Advanced → API Keys** (**Settings → API Keys** in newer versions) and press **New API Key**.
 
-**2. Set up and start the server.**
+**2. Install and connect.** Pick one of these.
+
+### With Homebrew (macOS or Linux)
+
+Your MCP client starts the server when it needs it, over stdio. There's nothing to keep running and no `MCP_AUTH_TOKEN` to set.
+
+```sh
+brew install mattoddie/tap/emby-mcp
+
+claude mcp add emby \
+  --env EMBY_URL=http://emby.lan:8096 \
+  --env EMBY_API_KEY=<your-api-key> \
+  -- "$(brew --prefix)/bin/emby-mcp"
+```
+
+Now ask *"What's in my Emby library?"* in Claude Code. To test the address and the key first, run `emby-mcp check` in a terminal with the same variables set. `brew upgrade` picks up new releases. For Claude Desktop, VS Code, Cursor or Codex, see [Without Docker](docs/clients.md#without-docker).
+
+### With Docker (a long-running service)
+
+Run it once on a server or NAS and connect any number of clients over HTTP.
 
 ```sh
 mkdir emby-mcp && cd emby-mcp
@@ -67,22 +86,22 @@ curl -fsSL https://raw.githubusercontent.com/mattoddie/emby-mcp/main/example.env
 # and a random MCP_AUTH_TOKEN (e.g. `openssl rand -hex 32`)
 docker compose run --rm emby-mcp check   # tests the address and the key
 docker compose up -d
-```
 
-**3. Connect your assistant.**
-
-```sh
 claude mcp add --transport http emby http://<docker-host>:8080/mcp \
   --header "Authorization: Bearer <MCP_AUTH_TOKEN>"
 ```
 
-Now ask *"What's in my Emby library?"* in Claude Code.
+For other clients, see [Connecting MCP clients](docs/clients.md). Docker also has a [stdio mode](docs/clients.md#stdio-mode) with `docker run -i`.
 
-Using **Claude Desktop, VS Code, Cursor or Codex**? See [Connecting MCP clients](docs/clients.md). Prefer not to run a service? Use [stdio mode](docs/clients.md#stdio-mode) with `docker run -i`, or a [release binary](docs/deployment.md#running-without-docker) without Docker. On macOS or Linux: `brew install mattoddie/tap/emby-mcp`.
+### Claude Desktop in one click
+
+On a Mac or Windows PC with Claude Desktop, you don't need Docker at all. Download the extension bundle (`.mcpb`) for your computer from the [latest release](https://github.com/mattoddie/emby-mcp/releases/latest), open it to install, and fill in your Emby server's address and an API key. See [Claude Desktop](docs/clients.md#claude-desktop).
+
+emby-mcp is also listed in the [MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.mattoddie/emby-mcp`, so clients that browse the registry can install it (the Docker image in stdio mode, or the bundle). See [From the MCP Registry](docs/clients.md#from-the-mcp-registry).
 
 ## Turning on changes
 
-Out of the box the assistant can look but not touch. To let it tag, edit metadata, build collections and playlists and mark things watched, add this to `.env` and restart:
+Out of the box the assistant can look but not touch. To let it tag, edit metadata, build collections and playlists and mark things watched, set these variables. With Homebrew, add them as more `--env` options to `claude mcp add`, or to `env` in your client's config. With Docker, add them to `.env` and restart:
 
 ```sh
 EMBY_ALLOW_WRITES=true
