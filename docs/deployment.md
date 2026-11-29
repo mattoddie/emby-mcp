@@ -169,7 +169,7 @@ The server only needs to reach your Emby server, on the address and port in `EMB
 
 ## Running without Docker
 
-Docker is the easiest way to run emby-mcp as a service, but the server is a single static binary with no dependencies.
+Docker suits a long-running service shared by several clients. For a single machine, Homebrew or a release binary is simpler: the server is a single static binary with no dependencies.
 
 ### With Homebrew
 
