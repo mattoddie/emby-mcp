@@ -19,7 +19,7 @@ Run `docker compose logs emby-mcp`. The last line names the problem, for example
 
 | Message | Fix |
 |---|---|
-| `EMBY_URL is required: …` or `EMBY_API_KEY is required: …` | Set both in `.env`. See [Getting started](getting-started.md#2-set-up-the-server). |
+| `EMBY_URL is required: …` or `EMBY_API_KEY is required: …` | Set both in `.env`. See [Getting started](getting-started.md#2-run-the-server). |
 | `EMBY_URL must start with http:// or https://, got "…"` | Add the scheme, such as `http://emby.lan:8096`. |
 | `EMBY_URL must not contain a user name or password (user:pass@); use EMBY_API_KEY` | Remove them from the URL. emby-mcp signs in with the API key only. |
 | `EMBY_ALLOW_WRITES must be true or false, got "…"` | Fix the value. Booleans accept `true`/`false`, `1`/`0`, `yes`/`no` and `on`/`off`. The same applies to the other switches. |

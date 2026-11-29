@@ -4,20 +4,16 @@ This guide takes you from nothing to asking your first question about your Emby 
 
 - [What you need](#what-you-need)
 - [1. Create an API key](#1-create-an-api-key)
-- [2. Set up the server](#2-set-up-the-server)
-- [3. Check the connection](#3-check-the-connection)
-- [4. Start the server](#4-start-the-server)
-- [5. Connect your assistant](#5-connect-your-assistant)
-- [6. Ask something](#6-ask-something)
+- [2. Run the server](#2-run-the-server)
+  - [Option A: Homebrew (macOS or Linux)](#option-a-homebrew-macos-or-linux)
+  - [Option B: Docker (a long-running service)](#option-b-docker-a-long-running-service)
+- [3. Ask something](#3-ask-something)
 - [Next steps](#next-steps)
 
 ## What you need
 
-> [!TIP]
-> **No Docker?** Each release also has plain binaries for macOS, Linux and Windows. See [Running without Docker](deployment.md#running-without-docker) and [connecting a client to the binary](clients.md#without-docker). On macOS or Linux, `brew install mattoddie/tap/emby-mcp` installs it with Homebrew.
-
 - **An Emby server** that you're an administrator of, so you can create an API key. See [Compatibility](compatibility.md) for the versions emby-mcp works with.
-- **A machine that runs Docker** and can reach the Emby server. This could be the NAS Emby runs on, a home server, a small VM or your laptop. The image supports both `amd64` and `arm64`. If you'd rather not use Docker, there's a single binary too. See [Running without Docker](deployment.md#running-without-docker).
+- **A machine to run it on** that can reach the Emby server. With Homebrew, that's the macOS or Linux computer your MCP client runs on. With Docker, it could be the NAS Emby runs on, a home server, a small VM or your laptop; the image supports both `amd64` and `arm64`. There are also plain binaries for macOS, Linux and Windows. See [Running without Docker](deployment.md#running-without-docker).
 - **An MCP client**, such as [Claude Code](https://claude.com/claude-code), Claude Desktop, VS Code, Cursor or Codex.
 
 > [!NOTE]
@@ -29,7 +25,46 @@ In the Emby dashboard, open **Advanced → API Keys** (in newer versions, **Sett
 
 An Emby API key acts with administrator rights: it can see every library and user, and change anything the dashboard can. That's why emby-mcp starts read-only. Keep the key private. See [Security](security.md#the-api-key).
 
-## 2. Set up the server
+## 2. Run the server
+
+Pick one of these. Both give the assistant the same tools.
+
+- **Homebrew** is simplest on a single machine. Your MCP client starts the server when it needs it, over stdio. There's nothing to keep running and no `MCP_AUTH_TOKEN` to set.
+- **Docker** suits a long-running service on a server or NAS, shared by any number of clients over HTTP.
+
+> [!TIP]
+> On a Mac or Windows PC with Claude Desktop, there's a third way: download the extension bundle (`.mcpb`) for your computer from the [latest release](https://github.com/mattoddie/emby-mcp/releases/latest), open it, and fill in your Emby server's address and the API key. See [Claude Desktop](clients.md#claude-desktop), then skip to [Ask something](#3-ask-something).
+
+### Option A: Homebrew (macOS or Linux)
+
+Install it:
+
+```sh
+brew install mattoddie/tap/emby-mcp
+```
+
+Check that it can reach Emby and that the key works:
+
+```sh
+EMBY_URL=http://emby.lan:8096 EMBY_API_KEY=<your-api-key> emby-mcp check
+```
+
+`EMBY_URL` is the address you'd open Emby at in a browser: usually `http://<host>:8096`, or `https://<host>:8920` (or your reverse proxy's address) for https. `check` prints the same summary as in the Docker steps below: the server, the user the tools act as, and your libraries. If it fails, its message says what's wrong. [Troubleshooting](troubleshooting.md) covers the common errors.
+
+Then connect **Claude Code**. It starts the server when it needs it:
+
+```sh
+claude mcp add emby \
+  --env EMBY_URL=http://emby.lan:8096 \
+  --env EMBY_API_KEY=<your-api-key> \
+  -- "$(brew --prefix)/bin/emby-mcp"
+```
+
+Run `claude mcp list` to check that `emby` shows as connected. The server starts **read-only**, which is the right way to begin. `brew upgrade` picks up new releases. For Claude Desktop, VS Code, Cursor or Codex, see [Without Docker](clients.md#without-docker).
+
+### Option B: Docker (a long-running service)
+
+#### Set up the server
 
 Create a folder and download the compose file and the example settings:
 
@@ -51,7 +86,7 @@ MCP_AUTH_TOKEN=a-long-random-string      # generate one with: openssl rand -hex 
 
 Leave everything else for now. The server starts **read-only**, which is the right way to begin. Keep `.env` private: it holds the API key.
 
-## 3. Check the connection
+#### Check the connection
 
 Before starting the server, check that it can reach Emby and that the key works:
 
@@ -83,7 +118,7 @@ Without Compose, the same check with plain Docker is:
 docker run --rm --env-file .env ghcr.io/mattoddie/emby-mcp:latest check
 ```
 
-## 4. Start the server
+#### Start the server
 
 ```sh
 docker compose up -d
@@ -108,9 +143,9 @@ curl http://<docker-host>:8080/health
 ```
 
 > [!TIP]
-> `/health` only shows that the server is running. It doesn't contact Emby. To check the connection again, run `docker compose exec emby-mcp /emby-mcp check`, or ask the assistant to call `emby_get_server_info`. Step 6 is the real test.
+> `/health` only shows that the server is running. It doesn't contact Emby. To check the connection again, run `docker compose exec emby-mcp /emby-mcp check`, or ask the assistant to call `emby_get_server_info`. [Asking something](#3-ask-something) is the real test.
 
-## 5. Connect your assistant
+#### Connect your assistant
 
 For **Claude Code**:
 
@@ -119,9 +154,9 @@ claude mcp add --transport http emby http://<docker-host>:8080/mcp \
   --header "Authorization: Bearer <MCP_AUTH_TOKEN>"
 ```
 
-Run `claude mcp list` to check that `emby` shows as connected. For other clients, see [Connecting MCP clients](clients.md).
+Run `claude mcp list` to check that `emby` shows as connected. For other clients, see [Connecting MCP clients](clients.md). Docker also has a [stdio mode](clients.md#stdio-mode) with `docker run -i`.
 
-## 6. Ask something
+## 3. Ask something
 
 Start a new conversation and try:
 
@@ -135,7 +170,7 @@ If something goes wrong, the tool's error message usually says what to fix. [Tro
 
 ## Next steps
 
-- **Let it make changes.** Set `EMBY_ALLOW_WRITES=true` and restart with `docker compose up -d`. Read [Security](security.md) first.
+- **Let it make changes.** Set `EMBY_ALLOW_WRITES=true`. With Homebrew, run `claude mcp remove emby` and add it again with `--env EMBY_ALLOW_WRITES=true`. With Docker, set it in `.env` and restart with `docker compose up -d`. Read [Security](security.md) first.
 - **Curate the library.** [Using emby-mcp](usage.md) explains tagging in bulk, collections, locks and dry runs.
 - **Expose fewer tools** with `EMBY_TOOLSETS` for a faster, more focused assistant. See [Configuration](configuration.md#choosing-toolsets).
-- **Put it behind HTTPS** if it's reachable outside your LAN. See [Deployment](deployment.md#tls-with-a-reverse-proxy).
+- **Put it behind HTTPS** if you run it with Docker and it's reachable outside your LAN. See [Deployment](deployment.md#tls-with-a-reverse-proxy).
