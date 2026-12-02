@@ -5,6 +5,7 @@ import { DESCRIPTION as description } from "../lib/llms";
 
 const GITHUB = "https://github.com/mattoddie/emby-mcp";
 const title = "emby-mcp: Emby MCP server for Claude and AI assistants";
+const VIDEO = { id: "DNzFoiArZfs", title: "Tag your film library with AI: the emby-mcp trailer", seconds: 66 };
 
 // The marquee's letterboard, one tile per character.
 const marquee = ["YOUR LIBRARY", "TAGGED, SORTED", "& COLLECTED"];
@@ -101,6 +102,20 @@ const screenName = (name: string, i: number) => (name === "raw" ? "Late show" : 
         isPartOf: { "@type": "WebSite", name: "MCP servers by Matt Oddie", url: "https://mcp.mattoddie.dev/" },
       })}
     />
+    <script
+      type="application/ld+json"
+      set:html={JSON.stringify({
+        "@context": "https://schema.org",
+        "@type": "VideoObject",
+        name: VIDEO.title,
+        description: "Four thousand films and nothing on? Ask Claude to tag the whole library, find a feel-good film about cats that nobody's seen, and put every cat film in a collection.",
+        thumbnailUrl: new URL("/trailer-poster.jpg", Astro.site).href,
+        uploadDate: "2026-12-02",
+        duration: `PT${Math.floor(VIDEO.seconds / 60)}M${VIDEO.seconds % 60}S`,
+        embedUrl: `https://www.youtube-nocookie.com/embed/${VIDEO.id}`,
+        contentUrl: `https://www.youtube.com/watch?v=${VIDEO.id}`,
+      })}
+    />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -191,6 +206,21 @@ const screenName = (name: string, i: number) => (name === "raw" ? "Late show" : 
           }
         </div>
       </div>
+
+      <!-- Trailer: a poster that links to YouTube, swapped for the player on click so nothing loads from YouTube until then. -->
+      <section class="trailer-section" aria-labelledby="trailer-h">
+        <div class="wrap">
+          <p class="kicker center">The trailer</p>
+          <h2 class="title center" id="trailer-h">Four thousand films. <em>Nothing on.</em></h2>
+          <div class="trailer">
+            <a class="trailer-play" href={`https://www.youtube.com/watch?v=${VIDEO.id}`} data-video={VIDEO.id} data-title={VIDEO.title}>
+              <img src="/trailer-poster.jpg" width="1280" height="720" alt="" loading="lazy" decoding="async" />
+              <span class="trailer-btn" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30"><path fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" /></svg></span>
+              <span class="trailer-label">Play the trailer <span>1:06</span></span>
+            </a>
+          </div>
+        </div>
+      </section>
 
       <!-- The scene: a screenplay page beside a poster wall that gets tagged. -->
       <section class="scene-section" id="scene">
@@ -400,6 +430,21 @@ const screenName = (name: string, i: number) => (name === "raw" ? "Late show" : 
     </footer>
 
     <script>
+      // Trailer: swap the poster for the YouTube player (privacy-enhanced mode) when it's clicked.
+      for (const link of document.querySelectorAll<HTMLAnchorElement>("a.trailer-play")) {
+        link.addEventListener("click", (e) => {
+          e.preventDefault();
+          const frame = document.createElement("iframe");
+          frame.src = `https://www.youtube-nocookie.com/embed/${link.dataset.video}?autoplay=1&rel=0`;
+          frame.title = link.dataset.title ?? "Video";
+          frame.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+          frame.allowFullscreen = true;
+          frame.referrerPolicy = "strict-origin-when-cross-origin";
+          link.replaceWith(frame);
+          frame.focus();
+        });
+      }
+
       // Copy buttons.
       for (const btn of document.querySelectorAll<HTMLButtonElement>("button.copy")) {
         btn.addEventListener("click", async () => {
@@ -889,6 +934,82 @@ const screenName = (name: string, i: number) => (name === "raw" ? "Late show" : 
       }
 
       /* The scene */
+      .trailer-section {
+        padding: 88px 0 0;
+      }
+      .trailer {
+        position: relative;
+        max-width: 960px;
+        margin: 44px auto 0;
+        aspect-ratio: 16 / 9;
+        overflow: hidden;
+        border: 3px solid var(--brass);
+        border-radius: 10px;
+        background: var(--night);
+        box-shadow: 0 0 0 6px var(--night), 0 0 0 8px var(--brass-2), 0 26px 60px -24px rgba(29, 23, 20, 0.7);
+      }
+      .trailer iframe,
+      .trailer-play,
+      .trailer-play img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        border: 0;
+      }
+      .trailer-play {
+        display: block;
+        color: var(--on-night);
+        text-decoration: none;
+      }
+      .trailer-play img {
+        object-fit: cover;
+        transition: filter 0.3s ease;
+      }
+      .trailer-play:hover img,
+      .trailer-play:focus-visible img {
+        filter: brightness(0.85);
+      }
+      .trailer-btn {
+        position: absolute;
+        left: 45%;
+        top: 77%; /* on the dark floor under the lamp, clear of the headline, the TV and the cat */
+        width: 84px;
+        height: 84px;
+        margin: -42px 0 0 -42px;
+        display: grid;
+        place-items: center;
+        border-radius: 50%;
+        color: var(--on-night);
+        background: var(--velvet);
+        border: 3px solid var(--brass-2);
+        box-shadow: 0 0 0 6px rgba(243, 210, 122, 0.22), 0 12px 34px rgba(0, 0, 0, 0.55);
+        transition: transform 0.2s ease;
+      }
+      .trailer-btn svg {
+        margin-left: 4px;
+      }
+      .trailer-play:hover .trailer-btn,
+      .trailer-play:focus-visible .trailer-btn {
+        transform: scale(1.08);
+      }
+      .trailer-label {
+        position: absolute;
+        right: 18px;
+        top: 16px;
+        padding: 7px 14px;
+        border-radius: 4px;
+        background: rgba(29, 23, 20, 0.78);
+        border: 1px solid var(--brass);
+        font: 500 12.5px/1 var(--mono);
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
+      .trailer-label span {
+        color: var(--brass-2);
+        margin-left: 6px;
+      }
+
       .scene-section {
         padding: 104px 0 80px;
       }
@@ -1590,6 +1711,24 @@ const screenName = (name: string, i: number) => (name === "raw" ? "Late show" : 
         }
       }
       @media (max-width: 640px) {
+        .trailer {
+          border-width: 2px;
+          box-shadow: 0 0 0 4px var(--night), 0 0 0 5px var(--brass-2);
+        }
+        .trailer-btn {
+          left: 52%;
+          top: 80%;
+          width: 46px;
+          height: 46px;
+          margin: -23px 0 0 -23px;
+        }
+        .trailer-btn svg {
+          width: 18px;
+          height: 18px;
+        }
+        .trailer-label {
+          display: none;
+        }
         body {
           font-size: 16px;
         }
