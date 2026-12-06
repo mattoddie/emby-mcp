@@ -6,6 +6,15 @@ For emby-mcp, the "public API" is the set of tool names, their arguments, the pr
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-06
+
+A maintenance release with updated dependencies. emby-mcp still has 34 tools (17 read, 15 write and 2 delete) and 6 prompts.
+
+### Changed
+
+- Updated the official MCP Go SDK to 1.9.0. It now checks a prompt's required arguments itself, so leaving one out gets the SDK's error message.
+- The Docker image is built with the latest Go 1.27 image.
+
 ## [0.1.2] - 2026-12-03
 
 A maintenance release with updated Docker build and base images. emby-mcp still has 34 tools (17 read, 15 write and 2 delete) and 6 prompts.
@@ -42,7 +51,8 @@ First release, tested against Emby Server 4.10.2. emby-mcp has 34 tools in 7 too
 - Multi-arch distroless Docker image (`linux/amd64`, `linux/arm64`) that keeps no state, published to GHCR with SBOM and provenance attestation, Claude Desktop extension bundles (`.mcpb`), release binaries for macOS, Linux and Windows, a Homebrew formula (`mattoddie/tap/emby-mcp`) and a listing in the MCP Registry.
 - An in-memory mock Emby for tests, and documentation including a tool reference generated from the code.
 
-[Unreleased]: https://github.com/mattoddie/emby-mcp/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/mattoddie/emby-mcp/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/mattoddie/emby-mcp/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/mattoddie/emby-mcp/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/mattoddie/emby-mcp/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/mattoddie/emby-mcp/releases/tag/v0.1.0
