@@ -6,6 +6,14 @@ For emby-mcp, the "public API" is the set of tool names, their arguments, the pr
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-12
+
+A patch release with Go 1.27.5's security fixes and an MCP Go SDK fix for integer arguments. emby-mcp still has 34 tools (17 read, 15 write and 2 delete) and 6 prompts.
+
+### Fixed
+
+- Integer arguments written as `3.0` or `1e2` are accepted again. Updated the official MCP Go SDK to 1.9.1, which fixes this regression from 1.9.0.
+
 ### Security
 
 - Built with Go 1.27.5, which fixes five vulnerabilities in the standard library's `net/http`, `encoding/json` and media type parsing (GO-2026-7037, GO-2026-7038, GO-2026-7049, GO-2026-7051 and GO-2026-7052).
@@ -55,7 +63,8 @@ First release, tested against Emby Server 4.10.2. emby-mcp has 34 tools in 7 too
 - Multi-arch distroless Docker image (`linux/amd64`, `linux/arm64`) that keeps no state, published to GHCR with SBOM and provenance attestation, Claude Desktop extension bundles (`.mcpb`), release binaries for macOS, Linux and Windows, a Homebrew formula (`mattoddie/tap/emby-mcp`) and a listing in the MCP Registry.
 - An in-memory mock Emby for tests, and documentation including a tool reference generated from the code.
 
-[Unreleased]: https://github.com/mattoddie/emby-mcp/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/mattoddie/emby-mcp/compare/v0.1.4...HEAD
+[0.1.4]: https://github.com/mattoddie/emby-mcp/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/mattoddie/emby-mcp/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/mattoddie/emby-mcp/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/mattoddie/emby-mcp/compare/v0.1.0...v0.1.1
