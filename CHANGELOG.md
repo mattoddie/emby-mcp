@@ -6,6 +6,10 @@ For emby-mcp, the "public API" is the set of tool names, their arguments, the pr
 
 ## [Unreleased]
 
+### Security
+
+- Built with Go 1.27.5, which fixes five vulnerabilities in the standard library's `net/http`, `encoding/json` and media type parsing (GO-2026-7037, GO-2026-7038, GO-2026-7049, GO-2026-7051 and GO-2026-7052).
+
 ## [0.1.3] - 2026-12-06
 
 A maintenance release with updated dependencies. emby-mcp still has 34 tools (17 read, 15 write and 2 delete) and 6 prompts.
