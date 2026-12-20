@@ -4,6 +4,9 @@ import { prompts, toolsets, totals } from "../lib/tools";
 import { DESCRIPTION as description } from "../lib/llms";
 
 const GITHUB = "https://github.com/mattoddie/emby-mcp";
+// The site is served under a path (see site.config.mjs); BASE_URL ends in a slash.
+const base = import.meta.env.BASE_URL;
+const home = new URL(base, Astro.site);
 const title = "emby-mcp: Emby MCP server for Claude and AI assistants";
 const VIDEO = { id: "DNzFoiArZfs", title: "Tag your film library with AI: the emby-mcp trailer", seconds: 66 };
 
@@ -74,15 +77,15 @@ const screenName = (name: string, i: number) => (name === "raw" ? "Late show" : 
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={Astro.site} />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="canonical" href={home} />
+    <link rel="icon" href={`${base}favicon.svg`} type="image/svg+xml" />
     <meta name="theme-color" content="#f4ecdd" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#160f0d" media="(prefers-color-scheme: dark)" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:url" content={Astro.site} />
-    <meta property="og:image" content={new URL("/og.png", Astro.site)} />
+    <meta property="og:url" content={home} />
+    <meta property="og:image" content={new URL("og.png", home)} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content={title} />
@@ -94,7 +97,7 @@ const screenName = (name: string, i: number) => (name === "raw" ? "Late show" : 
         "@type": "SoftwareSourceCode",
         name: "emby-mcp",
         description,
-        url: Astro.site?.href,
+        url: home.href,
         codeRepository: GITHUB,
         license: "https://opensource.org/licenses/MIT",
         runtimePlatform: ["macOS", "Linux", "Windows", "Docker"],
@@ -109,7 +112,7 @@ const screenName = (name: string, i: number) => (name === "raw" ? "Late show" : 
         "@type": "VideoObject",
         name: VIDEO.title,
         description: "Four thousand films and nothing on? Ask Claude to tag the whole library, find a feel-good film about cats that nobody's seen, and put every cat film in a collection.",
-        thumbnailUrl: new URL("/trailer-poster.jpg", Astro.site).href,
+        thumbnailUrl: new URL("trailer-poster.jpg", home).href,
         uploadDate: "2026-12-02",
         duration: `PT${Math.floor(VIDEO.seconds / 60)}M${VIDEO.seconds % 60}S`,
         embedUrl: `https://www.youtube-nocookie.com/embed/${VIDEO.id}`,
@@ -129,12 +132,12 @@ const screenName = (name: string, i: number) => (name === "raw" ? "Late show" : 
 
     <header class="nav">
       <div class="wrap nav-inner">
-        <a class="brand" href="/" aria-label="emby-mcp home">
+        <a class="brand" href={base} aria-label="emby-mcp home">
           <span class="brand-logo" set:html={logo} />
           <span>emby-mcp</span>
         </a>
         <nav aria-label="Main">
-          <a href="/docs/">Docs</a>
+          <a href={`${base}docs/`}>Docs</a>
           <a href="#programme">Tools</a>
           <a href="#getting-in" class="hide-sm">Set up</a>
           <a href="https://mcp.mattoddie.dev/" class="hide-sm">All servers</a>
@@ -159,7 +162,7 @@ const screenName = (name: string, i: number) => (name === "raw" ? "Late show" : 
               the metadata.
             </p>
             <div class="ctas">
-              <a class="ticket-btn primary" href="/docs/getting-started/"><span class="stub">Admit one</span><span>Get started</span></a>
+              <a class="ticket-btn primary" href={`${base}docs/getting-started/`}><span class="stub">Admit one</span><span>Get started</span></a>
               <a class="ticket-btn" href={GITHUB}><span class="stub">Source</span><span>GitHub</span></a>
             </div>
             <p class="installs">
@@ -214,7 +217,7 @@ const screenName = (name: string, i: number) => (name === "raw" ? "Late show" : 
           <h2 class="title center" id="trailer-h">Four thousand films. <em>Nothing on.</em></h2>
           <div class="trailer">
             <a class="trailer-play" href={`https://www.youtube.com/watch?v=${VIDEO.id}`} data-video={VIDEO.id} data-title={VIDEO.title}>
-              <img src="/trailer-poster.jpg" width="1280" height="720" alt="" loading="lazy" decoding="async" />
+              <img src={`${base}trailer-poster.jpg`} width="1280" height="720" alt="" loading="lazy" decoding="async" />
               <span class="trailer-btn" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30"><path fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" /></svg></span>
               <span class="trailer-label">Play the trailer <span>1:06</span></span>
             </a>
@@ -323,7 +326,7 @@ const screenName = (name: string, i: number) => (name === "raw" ? "Late show" : 
                     <ul>
                       {ts.tools.map((t) => (
                         <li>
-                          <a href={`/docs/tools/#${t.name}`}>
+                          <a href={`${base}docs/tools/#${t.name}`}>
                             <span class="tname">{t.title}</span>
                             <span class="leader" aria-hidden="true" />
                             <span class={`lvl ${t.level}`}>{levelWord[t.level]}</span>
@@ -335,7 +338,7 @@ const screenName = (name: string, i: number) => (name === "raw" ? "Late show" : 
                 ))
               }
             </div>
-            <p class="prog-foot"><a href="/docs/tools/">The full tool reference, with every argument &rarr;</a></p>
+            <p class="prog-foot"><a href={`${base}docs/tools/`}>The full tool reference, with every argument &rarr;</a></p>
           </div>
         </div>
       </section>
@@ -396,7 +399,7 @@ const screenName = (name: string, i: number) => (name === "raw" ? "Late show" : 
                     Download the <code>.mcpb</code> bundle for your computer from the <a href={`${GITHUB}/releases/latest`}>latest release</a> and open it. Claude Desktop asks
                     for your Emby address and API key, and installs it as an extension: no Docker, no terminal.
                   </p>
-                  <p><a href="/docs/clients/#claude-desktop">Claude Desktop setup &rarr;</a></p>
+                  <p><a href={`${base}docs/clients/#claude-desktop`}>Claude Desktop setup &rarr;</a></p>
                 </div>
               </div>
             </li>
@@ -420,9 +423,9 @@ const screenName = (name: string, i: number) => (name === "raw" ? "Late show" : 
           <div><dt>Written by</dt><dd><a href="https://mattoddie.dev/">Matt Oddie</a></dd></div>
           <div><dt>Licence</dt><dd>MIT</dd></div>
           <div><dt>Source</dt><dd><a href={GITHUB}>github.com/mattoddie/emby-mcp</a></dd></div>
-          <div><dt>Documentation</dt><dd><a href="/docs/">emby-mcp.mattoddie.dev/docs</a></dd></div>
+          <div><dt>Documentation</dt><dd><a href={`${base}docs/`}>mcp.mattoddie.dev/emby/docs</a></dd></div>
           <div><dt>Also showing</dt><dd><a href="https://mcp.mattoddie.dev/">More MCP servers</a></dd></div>
-          <div><dt>For assistants</dt><dd><a href="/llms.txt">llms.txt</a></dd></div>
+          <div><dt>For assistants</dt><dd><a href={`${base}llms.txt`}>llms.txt</a></dd></div>
         </dl>
         <p class="disclaimer">An independent community project. Not made, endorsed or supported by Emby LLC. Emby is a trademark of its owner.</p>
       </div>

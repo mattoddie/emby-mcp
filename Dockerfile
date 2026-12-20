@@ -24,7 +24,7 @@ FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c86
 LABEL org.opencontainers.image.title="emby-mcp" \
       org.opencontainers.image.description="MCP server for Emby media servers" \
       org.opencontainers.image.source="https://github.com/mattoddie/emby-mcp" \
-      org.opencontainers.image.documentation="https://emby-mcp.mattoddie.dev/docs/" \
+      org.opencontainers.image.documentation="https://mcp.mattoddie.dev/emby/docs/" \
       org.opencontainers.image.licenses="MIT" \
       io.modelcontextprotocol.server.name="io.github.mattoddie/emby-mcp"
 COPY --from=build /out/emby-mcp /emby-mcp

@@ -7,7 +7,7 @@
     "url": "https://github.com/mattoddie/emby-mcp",
     "source": "github"
   },
-  "websiteUrl": "https://emby-mcp.mattoddie.dev",
+  "websiteUrl": "https://mcp.mattoddie.dev/emby/",
   "version": "0.0.0-dev",
   "packages": [
     {

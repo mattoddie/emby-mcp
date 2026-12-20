@@ -13,8 +13,8 @@
     "type": "git",
     "url": "https://github.com/mattoddie/emby-mcp"
   },
-  "homepage": "https://emby-mcp.mattoddie.dev",
-  "documentation": "https://emby-mcp.mattoddie.dev/docs/clients/#claude-desktop",
+  "homepage": "https://mcp.mattoddie.dev/emby/",
+  "documentation": "https://mcp.mattoddie.dev/emby/docs/clients/#claude-desktop",
   "support": "https://github.com/mattoddie/emby-mcp/issues",
   "icon": "icon.png",
   "server": {
