@@ -13,9 +13,9 @@ An open-source [Model Context Protocol](https://modelcontextprotocol.io) server 
 [![Container image](https://img.shields.io/badge/ghcr.io-mattoddie%2Femby--mcp-2496ED?logo=docker&logoColor=white)](https://github.com/mattoddie/emby-mcp/pkgs/container/emby-mcp)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-**[emby-mcp.mattoddie.dev](https://emby-mcp.mattoddie.dev)**
+**[mcp.mattoddie.dev/emby](https://mcp.mattoddie.dev/emby/)**
 
-[Quick start](#quick-start) · [Documentation](https://emby-mcp.mattoddie.dev/docs/) · [Tool reference](docs/tools.md) · [Contributing](CONTRIBUTING.md)
+[Quick start](#quick-start) · [Documentation](https://mcp.mattoddie.dev/emby/docs/) · [Tool reference](docs/tools.md) · [Contributing](CONTRIBUTING.md)
 
 <a href="https://www.youtube.com/watch?v=DNzFoiArZfs"><img src="docs/assets/trailer.jpg" alt="Watch the emby-mcp trailer on YouTube (1:06)" width="640"></a>
 
@@ -134,7 +134,7 @@ See the **[tool reference](docs/tools.md)** for every tool and argument. Ready-m
 
 ## Documentation
 
-The docs are also published at **[emby-mcp.mattoddie.dev/docs](https://emby-mcp.mattoddie.dev/docs/)**, with search.
+The docs are also published at **[mcp.mattoddie.dev/emby/docs](https://mcp.mattoddie.dev/emby/docs/)**, with search.
 
 | | |
 |---|---|

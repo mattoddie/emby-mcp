@@ -259,7 +259,7 @@ jobs:
             echo
             echo "## Claude Desktop"
             echo
-            echo "Download the bundle for your computer and open it to install emby-mcp as a Claude Desktop extension. See [Claude Desktop](https://emby-mcp.mattoddie.dev/docs/clients/#claude-desktop) for the settings."
+            echo "Download the bundle for your computer and open it to install emby-mcp as a Claude Desktop extension. See [Claude Desktop](https://mcp.mattoddie.dev/emby/docs/clients/#claude-desktop) for the settings."
             echo
             echo "| Computer | Bundle |"
             echo "|---|---|"
@@ -271,7 +271,7 @@ jobs:
             echo
             echo "## Binaries"
             echo
-            echo "To run emby-mcp without Docker, download the archive for your platform. Each one holds the \`emby-mcp\` binary and the licence. See [Running without Docker](https://emby-mcp.mattoddie.dev/docs/deployment/#running-without-docker)."
+            echo "To run emby-mcp without Docker, download the archive for your platform. Each one holds the \`emby-mcp\` binary and the licence. See [Running without Docker](https://mcp.mattoddie.dev/emby/docs/deployment/#running-without-docker)."
             echo
             echo "| Platform | Archive |"
             echo "|---|---|"

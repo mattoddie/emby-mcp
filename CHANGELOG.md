@@ -6,6 +6,10 @@ For emby-mcp, the "public API" is the set of tool names, their arguments, the pr
 
 ## [Unreleased]
 
+### Changed
+
+- The website and docs moved to [mcp.mattoddie.dev/emby](https://mcp.mattoddie.dev/emby/), next to the other MCP servers. The old address, emby-mcp.mattoddie.dev, redirects there.
+
 ## [0.1.4] - 2026-12-12
 
 A patch release with Go 1.27.5's security fixes and an MCP Go SDK fix for integer arguments. emby-mcp still has 34 tools (17 read, 15 write and 2 delete) and 6 prompts.

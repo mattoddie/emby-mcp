@@ -16,7 +16,7 @@ make docs-check   # CI's check that the generated files match the code
 - `cmd/emby-mcp/`: the server binary
 - `internal/tools/`: the MCP tools, one file per toolset
 - `internal/emby/`: the Emby API client; `internal/emby/embytest/` is the mock Emby the tests use
-- `docs/`: the user docs. `website/` (the site at emby-mcp.mattoddie.dev) copies them in at build time, so edit `docs/`, not the website. `docs/tools.md` is generated: run `make docs` instead of editing it.
+- `docs/`: the user docs. `website/` (the site at mcp.mattoddie.dev/emby) copies them in at build time, so edit `docs/`, not the website. `docs/tools.md` is generated: run `make docs` instead of editing it.
 
 ## Rules
 
