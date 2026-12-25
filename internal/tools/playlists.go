@@ -243,15 +243,29 @@ func registerPlaylists(c *Context) {
 		return out, nil
 	})
 
-	add(c, Def{
-		Toolset: "playlists", Name: "emby_delete_playlist", Title: "Delete a playlist",
-		Description: "Delete a playlist. The items in it are not touched. Needs confirm: true.",
-		Gate:        Delete, Destructive: true,
-	}, func(ctx context.Context, a struct {
+	type deleteArgs struct {
 		Playlist string `json:"playlist" jsonschema:"The playlist's ID or exact name"`
-		confirmArgs
 		userArgs
-	}) (any, error) {
+	}
+	addConfirmed(c, Def{
+		Toolset: "playlists", Name: "emby_delete_playlist", Title: "Delete a playlist",
+		Description: "Delete a playlist. The items in it are not touched." + confirmDescription,
+		Gate:        Delete, Destructive: true,
+	}, func(ctx context.Context, a deleteArgs) (question, error) {
+		uid, err := cl.UserID(ctx, a.User)
+		if err != nil {
+			return question{}, err
+		}
+		pl, err := findPlaylist(ctx, c, uid, a.Playlist)
+		if err != nil {
+			return question{}, err
+		}
+		holds, err := playlistEntries(ctx, c, uid, emby.Str(pl, "Id"))
+		if err != nil {
+			return question{}, err
+		}
+		return deleteQuestion(pl, holds)
+	}, func(ctx context.Context, a deleteArgs) (any, error) {
 		uid, err := cl.UserID(ctx, a.User)
 		if err != nil {
 			return nil, err
@@ -260,6 +274,6 @@ func registerPlaylists(c *Context) {
 		if err != nil {
 			return nil, err
 		}
-		return deleteContainer(ctx, c, pl, a.Confirm)
+		return deleteContainer(ctx, c, pl)
 	})
 }

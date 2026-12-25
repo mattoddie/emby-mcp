@@ -192,12 +192,12 @@ Add up to 20 tags to up to 500 items in one call: the way to tag a library, such
 
 🟠 write
 
-Ask Emby to refresh items' metadata and images from the internet (TMDb, TVDb...), as "Refresh metadata" in Emby. mode missing (default) fills in what's missing and keeps everything else; scan only rescans the files; replace_all downloads all metadata again and overwrites every field that isn't locked, which can remove tags and edits made in Emby, so it needs confirm: true. A series or collection refreshes its contents too. Refreshing runs in the background on the server.
+Ask Emby to refresh items' metadata and images from the internet (TMDb, TVDb...), as "Refresh metadata" in Emby. mode missing (default) fills in what's missing and keeps everything else; scan only rescans the files; replace_all downloads all metadata again and overwrites every field that isn't locked, which can remove tags and edits made in Emby, so lock the fields to keep first (emby_update_item lock_fields, or emby_add_tags lock), and it asks the user to confirm (or needs confirm: true when the client can't ask). A series or collection refreshes its contents too. Refreshing runs in the background on the server.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `item_ids` | string[] | yes | IDs of the items to refresh (up to 500) |
-| `confirm` | boolean |  | Must be true. Only set it once the user has agreed to this specific change |
+| `confirm` | boolean |  | Only for clients that can't ask the user themselves: must be true. Set it only once the user has agreed to this exact change |
 | `dry_run` | boolean |  | Preview only: check the call and return the first request it would send to Emby, with the current state and the fields that would change, without sending anything. Nothing is changed |
 | `mode` | `"missing"` \| `"scan"` \| `"replace_all"` |  | missing (default), scan or replace_all |
 | `replace_images` | boolean |  | Download all images again too (with replace_all) |
@@ -300,12 +300,12 @@ Create a collection (an Emby box set) from a list of items, such as "Christmas C
 
 🔴 delete · destructive
 
-Delete a collection. The films and episodes in it are not touched: only the collection itself goes. Needs confirm: true.
+Delete a collection. The films and episodes in it are not touched: only the collection itself goes. Asks the user to confirm first (or needs confirm: true when the client can't ask).
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `collection` | string | yes | The collection's ID or exact name |
-| `confirm` | boolean |  | Must be true. Only set it once the user has agreed to this specific change |
+| `confirm` | boolean |  | Only for clients that can't ask the user themselves: must be true. Set it only once the user has agreed to this exact change |
 | `dry_run` | boolean |  | Preview only: check the call and return the first request it would send to Emby, with the current state and the fields that would change, without sending anything. Nothing is changed |
 
 ### emby_get_collection
@@ -390,12 +390,12 @@ Create a playlist from items in the order given, such as a film marathon or a ru
 
 🔴 delete · destructive
 
-Delete a playlist. The items in it are not touched. Needs confirm: true.
+Delete a playlist. The items in it are not touched. Asks the user to confirm first (or needs confirm: true when the client can't ask).
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
 | `playlist` | string | yes | The playlist's ID or exact name |
-| `confirm` | boolean |  | Must be true. Only set it once the user has agreed to this specific change |
+| `confirm` | boolean |  | Only for clients that can't ask the user themselves: must be true. Set it only once the user has agreed to this exact change |
 | `dry_run` | boolean |  | Preview only: check the call and return the first request it would send to Emby, with the current state and the fields that would change, without sending anything. Nothing is changed |
 | `user` | string |  | Emby user (name or ID) whose played state, favourites and access to use. Default: EMBY_USER, or the first administrator |
 

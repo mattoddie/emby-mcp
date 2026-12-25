@@ -34,6 +34,13 @@ func writable() config.Tools {
 
 func newHarness(t *testing.T, opts config.Tools) *harness {
 	t.Helper()
+	return newHarnessAnswering(t, opts, nil)
+}
+
+// newHarnessAnswering is newHarness with a client that answers questions to the user with
+// answer (nil: it can't ask).
+func newHarnessAnswering(t *testing.T, opts config.Tools, answer func(question string) *mcp.ElicitResult) *harness {
+	t.Helper()
 	mock := embytest.New(t)
 	client, err := emby.New(config.Emby{URL: mock.URL, APIKey: embytest.APIKey, VerifySSL: true, Timeout: 5 * time.Second})
 	if err != nil {
@@ -45,7 +52,13 @@ func newHarness(t *testing.T, opts config.Tools) *harness {
 	if _, err := server.Connect(ctx, st, nil); err != nil {
 		t.Fatal(err)
 	}
-	session, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "0"}, nil).Connect(ctx, ct, nil)
+	var copts *mcp.ClientOptions
+	if answer != nil {
+		copts = &mcp.ClientOptions{ElicitationHandler: func(_ context.Context, req *mcp.ElicitRequest) (*mcp.ElicitResult, error) {
+			return answer(req.Params.Message), nil
+		}}
+	}
+	session, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "0"}, copts).Connect(ctx, ct, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

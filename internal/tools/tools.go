@@ -44,6 +44,8 @@ type Context struct {
 	// tools records the registered tools, so prompts are only offered when
 	// the tools they use are.
 	tools map[string]bool
+	// confirm signs the questions of tools that ask the user first (see confirm.go).
+	confirm *confirmState
 }
 
 // Info describes a registered tool.
@@ -152,6 +154,19 @@ func textResult(v any) *mcp.CallToolResult {
 
 // add registers a tool if its toolset and gate are enabled.
 func add[In any](c *Context, d Def, h func(ctx context.Context, in In) (any, error)) {
+	register(c, d, nil, h)
+}
+
+// addConfirmed registers a tool that asks the user before it loses something for good: ask
+// returns the question, with the record it describes (fetched fresh each time; a yes only
+// counts while it's unchanged), or no text when these arguments lose nothing. Ask should
+// refuse calls the handler would refuse, so the user isn't asked about a change that can't
+// happen. Clients that can't ask the user must pass confirm: true instead. Dry runs never ask.
+func addConfirmed[In any](c *Context, d Def, ask func(ctx context.Context, in In) (question, error), h func(ctx context.Context, in In) (any, error)) {
+	register(c, d, ask, h)
+}
+
+func register[In any](c *Context, d Def, ask func(ctx context.Context, in In) (question, error), h func(ctx context.Context, in In) (any, error)) {
 	if !c.Toolsets[d.Toolset] {
 		return
 	}
@@ -181,11 +196,19 @@ func add[In any](c *Context, d Def, h func(ctx context.Context, in In) (any, err
 		}
 		schema.Properties["dry_run"] = &jsonschema.Schema{Type: "boolean", Description: dryRunDescription}
 	}
+	if ask != nil {
+		addConfirmArg(schema)
+	}
 	tool := &mcp.Tool{Name: d.Name, Title: d.Title, Description: d.Description, Annotations: ann, InputSchema: schema}
 	mcp.AddTool(c.Server, tool, func(ctx context.Context, req *mcp.CallToolRequest, in In) (*mcp.CallToolResult, any, error) {
 		var dry *emby.DryRun
 		if canDryRun && dryRunRequested(req) {
 			ctx, dry = emby.WithDryRun(ctx)
+		}
+		if ask != nil && dry == nil {
+			if res := c.confirmStep(ctx, d, req, func(ctx context.Context) (question, error) { return ask(ctx, in) }); res != nil {
+				return res, nil, nil
+			}
 		}
 		out, err := h(ctx, in)
 		if dry != nil && err == nil {
@@ -194,7 +217,7 @@ func add[In any](c *Context, d Def, h func(ctx context.Context, in In) (any, err
 		if err != nil {
 			// A handler that fails part way returns what it did as well, so the
 			// model knows what changed.
-			res := &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "Error: " + err.Error()}}, IsError: true}
+			res := errorResult(err)
 			if out != nil {
 				res.Content = append(res.Content, textResult(out).Content...)
 			}

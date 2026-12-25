@@ -26,7 +26,7 @@ func instructions(opts config.Tools) string {
 			"To build a set, use emby_create_collection with the item IDs. Pass lock: true when tagging if the user refreshes metadata with 'replace all', so their tags survive. " +
 			"Every tool that changes something accepts dry_run: true, which checks the call and returns the plan and the first request it would send, without changing anything; use it to show the user a big change first. "
 		if opts.AllowDeletes {
-			s += "Delete tools only remove collections and playlists (never media files), and need confirm: true. "
+			s += "Delete tools only remove collections and playlists (never media files), and ask the user to confirm through the client, as a replace_all refresh does; if the client can't ask, they need confirm: true, which you should only pass once the user has agreed. "
 		}
 	} else {
 		s += "The server is read-only; tools that tag, edit metadata, build collections or playlists, or mark items played are disabled (EMBY_ALLOW_WRITES=false). "
@@ -38,7 +38,7 @@ func instructions(opts config.Tools) string {
 // registered, when non-nil, is filled with each tool's toolset and gate.
 func NewServer(client *emby.Client, opts config.Tools, registered map[string]Info) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: Name, Version: Version}, &mcp.ServerOptions{Instructions: instructions(opts)})
-	c := &Context{Server: s, Client: client, Tools: opts, Registered: registered, audited: map[string]func(json.RawMessage) bool{}, tools: map[string]bool{}}
+	c := &Context{Server: s, Client: client, Tools: opts, Registered: registered, audited: map[string]func(json.RawMessage) bool{}, tools: map[string]bool{}, confirm: newConfirmState()}
 	if audit := newAuditLog(opts.AuditLog); audit != nil {
 		s.AddReceivingMiddleware(audit.middleware(c.audited))
 	}
