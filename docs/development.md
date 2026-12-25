@@ -155,7 +155,7 @@ The input struct **is** the tool's argument schema:
 
 ### Tools that ask first
 
-A tool that can lose something for good (every `Delete` tool, and a "replace all" refresh) is registered with `addConfirmed[In]()` instead of `add[In]()`. It takes one more function, before the handler, that returns a `question`: the text shown to the user, with names in `quoted()` because the model can set them, and the record it describes. The answer only counts while both are unchanged, so leave out values that change by themselves. Return no text when these arguments lose nothing. The function should refuse whatever the handler would refuse. The `confirm` argument, the signed request state and the audit log fields are added for you (`confirm.go`), and a test fails if a delete tool doesn't ask.
+A tool that can lose something for good (every `Delete` tool, and a "replace all" refresh) is registered with `addConfirmed[In]()` instead of `add[In]()`. It takes one more function, before the handler, that returns a `question`: the text shown to the user, with names in `quoted()` because the model can set them, and the record it describes. The answer only counts while both are unchanged, so leave out values that change by themselves. Return no text when these arguments lose nothing. The function should refuse whatever the handler would refuse. It gets a pointer to the arguments: put the ID it found in place of a name, so the handler acts on exactly what the user saw. The `confirm` argument, the signed request state and the audit log fields are added for you (`confirm.go`), and a test fails if a delete tool doesn't ask.
 
 ### Helpers
 

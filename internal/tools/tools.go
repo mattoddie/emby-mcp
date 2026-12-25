@@ -161,12 +161,13 @@ func add[In any](c *Context, d Def, h func(ctx context.Context, in In) (any, err
 // returns the question, with the record it describes (fetched fresh each time; a yes only
 // counts while it's unchanged), or no text when these arguments lose nothing. Ask should
 // refuse calls the handler would refuse, so the user isn't asked about a change that can't
-// happen. Clients that can't ask the user must pass confirm: true instead. Dry runs never ask.
-func addConfirmed[In any](c *Context, d Def, ask func(ctx context.Context, in In) (question, error), h func(ctx context.Context, in In) (any, error)) {
+// happen. It can change in: a name it resolved becomes the ID, so the handler acts on what the
+// user saw. Clients that can't ask the user must pass confirm: true instead. Dry runs never ask.
+func addConfirmed[In any](c *Context, d Def, ask func(ctx context.Context, in *In) (question, error), h func(ctx context.Context, in In) (any, error)) {
 	register(c, d, ask, h)
 }
 
-func register[In any](c *Context, d Def, ask func(ctx context.Context, in In) (question, error), h func(ctx context.Context, in In) (any, error)) {
+func register[In any](c *Context, d Def, ask func(ctx context.Context, in *In) (question, error), h func(ctx context.Context, in In) (any, error)) {
 	if !c.Toolsets[d.Toolset] {
 		return
 	}
@@ -206,7 +207,7 @@ func register[In any](c *Context, d Def, ask func(ctx context.Context, in In) (q
 			ctx, dry = emby.WithDryRun(ctx)
 		}
 		if ask != nil && dry == nil {
-			if res := c.confirmStep(ctx, d, req, func(ctx context.Context) (question, error) { return ask(ctx, in) }); res != nil {
+			if res := c.confirmStep(ctx, d, req, func(ctx context.Context) (question, error) { return ask(ctx, &in) }); res != nil {
 				return res, nil, nil
 			}
 		}

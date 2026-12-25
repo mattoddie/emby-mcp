@@ -311,7 +311,7 @@ func registerMetadata(c *Context) {
 		Toolset: "metadata", Name: "emby_refresh_item", Gate: Write, Title: "Refresh metadata",
 		Description: "Ask Emby to refresh items' metadata and images from the internet (TMDb, TVDb...), as \"Refresh metadata\" in Emby. mode missing (default) fills in what's missing and keeps everything else; scan only rescans the files; replace_all downloads all metadata again and overwrites every field that isn't locked, which can remove tags and edits made in Emby, so lock the fields to keep first (emby_update_item lock_fields, or emby_add_tags lock), and it asks the user to confirm (or needs confirm: true when the client can't ask). A series or collection refreshes its contents too. Refreshing runs in the background on the server.",
 		Enums:       map[string][]string{"mode": {"missing", "scan", "replace_all"}},
-	}, func(ctx context.Context, a refreshArgs) (question, error) {
+	}, func(ctx context.Context, a *refreshArgs) (question, error) {
 		if a.Mode != "replace_all" {
 			return question{}, nil // keeps what's there
 		}
@@ -323,11 +323,23 @@ func registerMetadata(c *Context) {
 		if err != nil {
 			return question{}, err
 		}
-		found, err := cl.ItemsByID(ctx, uid, ids, "")
+		found, err := cl.ItemsByID(ctx, uid, ids, "ChildCount,RecursiveItemCount")
 		if err != nil {
 			return question{}, err
 		}
-		return refreshQuestion(ids, found, a.ReplaceImages), nil
+		holds := map[string][]Obj{}
+		for _, id := range ids {
+			switch emby.Str(found[id], "Type") {
+			case "BoxSet":
+				holds[id], _, err = members(ctx, c, uid, id, false, 0)
+			case "Playlist":
+				holds[id], err = playlistEntries(ctx, c, uid, id)
+			}
+			if err != nil {
+				return question{}, err
+			}
+		}
+		return refreshQuestion(ids, found, holds, a.ReplaceImages), nil
 	}, func(ctx context.Context, a refreshArgs) (any, error) {
 		ids, err := cleanIDs(a.ItemIDs, "item")
 		if err != nil {

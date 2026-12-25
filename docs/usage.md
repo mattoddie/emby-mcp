@@ -179,13 +179,13 @@ Both are per user. `emby_set_played` marks up to 500 items watched or unwatched,
 
 Deleting a collection or playlist, and a "replace all" metadata refresh, ask you before going ahead. Your MCP client shows the question:
 
-> Permanently delete the collection "Christmas Classics" (id 201, 24 items)? The items themselves stay in the library. This can't be undone.
+> Permanently delete the collection "Christmas Classics" (id 201, 24 items)? Its description, artwork and tags are lost; the items themselves stay in the library. This can't be undone.
 
-Tick the box and accept to go ahead. Declining or dismissing it changes nothing, and the model is told not to try again unless you ask. The answer only counts once, for that exact call: if the model changes the arguments, or the collection or playlist changes before you answer, you're asked again. It expires after 10 minutes. [Dry runs](#previewing-a-change) never ask.
+Tick the box and accept to go ahead. Declining or dismissing it changes nothing, and the model is told not to try again unless you ask. The answer only counts once, for that exact call: if the model changes the arguments, or what's in the collection or playlist changes before you answer, you're asked again. For a refresh of a series or a library, only its name, type and size are checked, not every episode or film in it. It expires after 10 minutes. [Dry runs](#previewing-a-change) never ask.
 
-This uses MCP *elicitation*. It works over stdio with clients that support elicitation, and over HTTP with clients on MCP protocol version 2026-07-28 or later. Older clients over HTTP can't be asked, because the server answers each HTTP request on its own. Over HTTP the answer must reach the same server process that asked, so run one instance: after a restart in between, or behind a load balancer with several, you're simply asked again. Where the client can't ask, these tools need `confirm: true` instead, which the model should only pass once you've agreed.
+This uses MCP *elicitation*. It works over stdio with clients that support elicitation, and over HTTP with clients on MCP protocol version 2026-07-28 or later. Older clients over HTTP can't be asked, because the server answers each HTTP request on its own. Over HTTP the answer must reach the same server process that asked, so run one instance. After a restart in between you're simply asked again, but behind a load balancer with several instances a yes may never count. Where the client can't ask, these tools need `confirm: true` instead, which the model should only pass once you've agreed.
 
-Nothing else asks. Most other changes can be put back with another call; start a big one with a dry run. The raw API tool (`emby_api_request`, in the opt-in `raw` toolset) never asks, so leave it off if you rely on confirmations.
+Nothing else asks. Most other changes can be put back with another call; start a big one with a dry run. One to watch is marking a whole series unplayed with `emby_set_played`: which episodes had been watched can't be brought back. The raw API tool (`emby_api_request`, in the opt-in `raw` toolset) never asks, so leave it off if you rely on confirmations.
 
 ## Previewing a change
 

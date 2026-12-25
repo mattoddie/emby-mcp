@@ -101,7 +101,9 @@ func (l *auditLog) record(tool string, raw json.RawMessage, confirmation string,
 	case "user", "argument":
 		e.ConfirmedBy = confirmation
 	case "asked":
-		e.Outcome = "asked_user"
+		if e.Outcome == "ok" { // not when asking, or the call after the answer, failed
+			e.Outcome = "asked_user"
+		}
 	case "declined":
 		e.Outcome = "declined"
 	}

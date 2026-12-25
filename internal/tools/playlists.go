@@ -251,7 +251,7 @@ func registerPlaylists(c *Context) {
 		Toolset: "playlists", Name: "emby_delete_playlist", Title: "Delete a playlist",
 		Description: "Delete a playlist. The items in it are not touched." + confirmDescription,
 		Gate:        Delete, Destructive: true,
-	}, func(ctx context.Context, a deleteArgs) (question, error) {
+	}, func(ctx context.Context, a *deleteArgs) (question, error) {
 		uid, err := cl.UserID(ctx, a.User)
 		if err != nil {
 			return question{}, err
@@ -264,6 +264,7 @@ func registerPlaylists(c *Context) {
 		if err != nil {
 			return question{}, err
 		}
+		a.Playlist = emby.Str(pl, "Id")
 		return deleteQuestion(pl, holds)
 	}, func(ctx context.Context, a deleteArgs) (any, error) {
 		uid, err := cl.UserID(ctx, a.User)

@@ -18,6 +18,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -205,6 +206,25 @@ func (c *Context) confirmStep(ctx context.Context, d Def, req *mcp.CallToolReque
 		setConfirmation(ctx, "declined")
 		return textResult(Obj{"done": false, "user_answer": action, "note": declinedNote})
 	}
+	if !canAsk {
+		var args struct {
+			Confirm bool `json:"confirm"`
+		}
+		confirmed := json.Unmarshal(req.Params.Arguments, &args) == nil && args.Confirm
+		q, err := ask(ctx)
+		switch {
+		case err == nil && q.Text == "":
+			return nil
+		case confirmed:
+			// The handler makes its own checks, so a read only the question needs can't
+			// stop a call the user has agreed to.
+			setConfirmation(ctx, "argument")
+			return nil
+		case err != nil:
+			return errorResult(err)
+		}
+		return errorResult(fmt.Errorf("%s needs the user's confirmation, and this client can't ask them. Ask the user yourself, and call again with confirm: true only once they agree: %s", lowerFirst(d.Title), q.Text))
+	}
 	// Ask builds the question from the state as it is now, on the answer too: a yes only
 	// counts for the question the user saw, about the record as it was then.
 	q, err := ask(ctx)
@@ -213,16 +233,6 @@ func (c *Context) confirmStep(ctx context.Context, d Def, req *mcp.CallToolReque
 	}
 	if q.Text == "" {
 		return nil
-	}
-	if !canAsk {
-		var args struct {
-			Confirm bool `json:"confirm"`
-		}
-		if json.Unmarshal(req.Params.Arguments, &args) == nil && args.Confirm {
-			setConfirmation(ctx, "argument")
-			return nil
-		}
-		return errorResult(fmt.Errorf("%s needs the user's confirmation, and this client can't ask them. Ask the user yourself, and call again with confirm: true only once they agree: %s", lowerFirst(d.Title), q.Text))
 	}
 	args, digest, now := canonicalArgs(req.Params.Arguments), q.digest(), time.Now()
 	if answered && c.confirm.redeem(req.Params.RequestState, d.Name, args, digest, now) {
@@ -261,7 +271,7 @@ func lowerFirst(s string) string {
 }
 
 // maxQuotedLen is how many characters of a name a question shows, and maxListed how many
-// names of a list.
+// single items of a list it names.
 const (
 	maxQuotedLen = 100
 	maxListed    = 10
@@ -283,40 +293,74 @@ func deleteQuestion(item Obj, holds []Obj) (question, error) {
 		return question{}, err
 	}
 	id, name := emby.Str(item, "Id"), emby.Str(item, "Name")
+	return question{
+		fmt.Sprintf("Permanently delete the %s %s (id %s, %s)? Its description, artwork and tags are lost; the items themselves stay in the library. This can't be undone.", what, quoted(name), id, plural(len(holds), "item")),
+		Obj{"id": id, "name": name, "items": contentIDs(what, holds)},
+	}, nil
+}
+
+// contentIDs are the IDs of what a collection or playlist holds, for a question's record. A
+// playlist's order is part of it; a collection comes sorted by dates that can change by
+// themselves, so its order isn't.
+func contentIDs(what string, holds []Obj) []string {
 	ids := make([]string, len(holds))
 	for i, it := range holds {
 		ids[i] = emby.Str(it, "Id")
 	}
-	return question{
-		fmt.Sprintf("Permanently delete the %s %s (id %s, %s)? The items themselves stay in the library. This can't be undone.", what, quoted(name), id, plural(len(holds), "item")),
-		Obj{"id": id, "name": name, "items": ids},
-	}, nil
+	if what == "collection" {
+		slices.Sort(ids)
+	}
+	return ids
 }
 
-// refreshQuestion asks to replace all metadata of items. found has the items by ID; one that
-// isn't there is named by its ID.
-func refreshQuestion(ids []string, found map[string]Obj, images bool) question {
-	names := make([]string, 0, maxListed)
-	for _, id := range ids {
-		if len(names) == maxListed {
-			break
+// singleTypes are the item types with nothing inside them.
+var singleTypes = map[string]bool{"Movie": true, "Episode": true, "Audio": true, "Video": true, "MusicVideo": true, "Trailer": true, "Photo": true, "Book": true, "AudioBook": true}
+
+// refreshQuestion asks to replace all metadata of items. found has the items by ID, and holds
+// what the collections and playlists among them contain. Anything that can have more inside it
+// (a series, a collection, a library) comes first and is always named with its type and size,
+// as is an ID that wasn't found; only a long list of single items is cut short.
+func refreshQuestion(ids []string, found map[string]Obj, holds map[string][]Obj, images bool) question {
+	var big, single []string
+	record := make([]Obj, len(ids))
+	for i, id := range ids {
+		it, ok := found[id]
+		typ, name := emby.Str(it, "Type"), quoted(emby.Str(it, "Name"))
+		record[i] = Obj{"id": id, "type": typ, "name": emby.Str(it, "Name")}
+		switch {
+		case !ok:
+			big = append(big, "id "+id+" (not found)")
+			continue
+		case singleTypes[typ]:
+			single = append(single, name)
+			continue
 		}
-		if it, ok := found[id]; ok {
-			names = append(names, quoted(emby.Str(it, "Name")))
-		} else {
-			names = append(names, "id "+id)
+		size := ""
+		what := map[string]string{"BoxSet": "collection", "Playlist": "playlist", "CollectionFolder": "library"}[typ]
+		if what != "" && typ != "CollectionFolder" {
+			record[i]["items"] = contentIDs(what, holds[id])
+			size = ", " + plural(len(holds[id]), "item")
+		} else if n, ok := emby.Num(it, "RecursiveItemCount"); ok {
+			size = ", " + plural(int(n), "item")
+		} else if n, ok := emby.Num(it, "ChildCount"); ok {
+			size = ", " + plural(int(n), "item")
 		}
+		big = append(big, fmt.Sprintf("%s (%s%s)", name, or(what, lowerFirst(typ)), size))
 	}
-	list := strings.Join(names, ", ")
-	if more := len(ids) - len(names); more > 0 {
-		list += fmt.Sprintf(" and %d more", more)
+	more := ""
+	if n := len(single) - maxListed; n > 0 {
+		single, more = single[:maxListed], fmt.Sprintf(" and %d more", n)
 	}
-	what, them := "metadata", "it"
+	what, inside := "metadata", ""
 	if images {
 		what = "metadata and images"
 	}
-	if len(ids) > 1 {
-		them = "them"
+	if len(big) > 0 {
+		inside = ", and everything inside them"
 	}
-	return question{Text: fmt.Sprintf("Download all %s again for %s (%s) and everything inside %s, overwriting every field that isn't locked? Tags, edited titles and other changes made in Emby can be lost. This can't be undone.", what, plural(len(ids), "item"), list, them)}
+	return question{
+		fmt.Sprintf("Download all %s again for %s: %s%s%s? This overwrites every field that isn't locked: tags, edited titles and other changes made in Emby can be lost. This can't be undone.",
+			what, plural(len(ids), "item"), strings.Join(append(big, single...), ", "), more, inside),
+		record,
+	}
 }

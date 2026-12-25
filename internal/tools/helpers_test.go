@@ -42,7 +42,13 @@ func newHarness(t *testing.T, opts config.Tools) *harness {
 func newHarnessAnswering(t *testing.T, opts config.Tools, answer func(question string) *mcp.ElicitResult) *harness {
 	t.Helper()
 	mock := embytest.New(t)
-	client, err := emby.New(config.Emby{URL: mock.URL, APIKey: embytest.APIKey, VerifySSL: true, Timeout: 5 * time.Second})
+	return newHarnessAt(t, mock, mock.URL, opts, answer)
+}
+
+// newHarnessAt is newHarnessAnswering for a mock reached at url.
+func newHarnessAt(t *testing.T, mock *embytest.Server, url string, opts config.Tools, answer func(question string) *mcp.ElicitResult) *harness {
+	t.Helper()
+	client, err := emby.New(config.Emby{URL: url, APIKey: embytest.APIKey, VerifySSL: true, Timeout: 5 * time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -25,8 +25,9 @@ func instructions(opts config.Tools) string {
 			"Tags and collections are the curation tools: emby_add_tags and emby_remove_tags take many item IDs at once, so group items by tag and make one call per tag rather than one per item. " +
 			"To build a set, use emby_create_collection with the item IDs. Pass lock: true when tagging if the user refreshes metadata with 'replace all', so their tags survive. " +
 			"Every tool that changes something accepts dry_run: true, which checks the call and returns the plan and the first request it would send, without changing anything; use it to show the user a big change first. "
+		s += "A replace_all refresh asks the user to confirm through the client, as deletes do; if the client can't ask, it needs confirm: true, which you should only pass once the user has agreed. "
 		if opts.AllowDeletes {
-			s += "Delete tools only remove collections and playlists (never media files), and ask the user to confirm through the client, as a replace_all refresh does; if the client can't ask, they need confirm: true, which you should only pass once the user has agreed. "
+			s += "Delete tools only remove collections and playlists, never media files. "
 		}
 	} else {
 		s += "The server is read-only; tools that tag, edit metadata, build collections or playlists, or mark items played are disabled (EMBY_ALLOW_WRITES=false). "

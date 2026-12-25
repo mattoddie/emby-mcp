@@ -204,7 +204,7 @@ func registerCollections(c *Context) {
 		Toolset: "collections", Name: "emby_delete_collection", Title: "Delete a collection",
 		Description: "Delete a collection. The films and episodes in it are not touched: only the collection itself goes." + confirmDescription,
 		Gate:        Delete, Destructive: true,
-	}, func(ctx context.Context, a deleteArgs) (question, error) {
+	}, func(ctx context.Context, a *deleteArgs) (question, error) {
 		uid, err := cl.UserID(ctx, "")
 		if err != nil {
 			return question{}, err
@@ -217,6 +217,7 @@ func registerCollections(c *Context) {
 		if err != nil {
 			return question{}, err
 		}
+		a.Collection = emby.Str(col, "Id")
 		return deleteQuestion(col, holds)
 	}, func(ctx context.Context, a deleteArgs) (any, error) {
 		uid, err := cl.UserID(ctx, "")

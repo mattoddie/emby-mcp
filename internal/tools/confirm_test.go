@@ -3,10 +3,13 @@ package tools
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -18,16 +21,20 @@ import (
 // confirmFixture is an MCP session with one confirmed test tool, "test_change".
 type confirmFixture struct {
 	session *mcp.ClientSession
+	confirm *confirmState
+	context *Context
 	mu      sync.Mutex
 	ran     int      // times the tool's handler ran
 	asked   []string // elicitation messages the client was shown
 	version int      // the record the question describes; a test can change it between rounds
+	gone    bool     // the record no longer exists
 	onAsk   func()   // runs after each question, while the user "thinks"
 }
 
 type confirmTestArgs struct {
-	ID       int  `json:"id" jsonschema:"Record ID"`
-	Harmless bool `json:"harmless,omitempty" jsonschema:"Nothing to confirm"`
+	ID       int    `json:"id" jsonschema:"Record ID"`
+	Note     string `json:"note,omitempty" jsonschema:"Not in the question"`
+	Harmless bool   `json:"harmless,omitempty" jsonschema:"Nothing to confirm"`
 }
 
 // newConfirmFixture connects a client that answers every question with answer (nil: the
@@ -49,9 +56,12 @@ func newConfirmFixtureVersion(t *testing.T, version string, answer *mcp.ElicitRe
 		s.AddReceivingMiddleware(newAuditLog(auditLog[0]).middleware(c.audited))
 	}
 	addConfirmed(c, Def{Toolset: "test", Name: "test_change", Title: "Change record", Gate: Write},
-		func(_ context.Context, in confirmTestArgs) (question, error) {
+		func(_ context.Context, in *confirmTestArgs) (question, error) {
 			f.mu.Lock()
 			defer f.mu.Unlock()
+			if f.gone {
+				return question{}, errors.New("no such record")
+			}
 			if in.Harmless {
 				return question{}, nil
 			}
@@ -86,7 +96,7 @@ func newConfirmFixtureVersion(t *testing.T, version string, answer *mcp.ElicitRe
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { session.Close() })
-	f.session = session
+	f.session, f.confirm, f.context = session, c.confirm, c
 	return f
 }
 
@@ -434,5 +444,94 @@ func TestConfirmUnaskedAnswerIsAsked(t *testing.T) {
 		if len(f.asked) != 1 || f.ran != 0 {
 			t.Fatalf("state %q: asked %d times, ran %d", state, len(f.asked), f.ran)
 		}
+	}
+}
+
+// A yes covers the arguments and the tool it was given for, even what the question doesn't mention.
+func TestConfirmAnswerBoundToCall(t *testing.T) {
+	agreed := canonicalArgs(json.RawMessage(`{"id":7,"note":"agreed"}`))
+	digest := question{"Change record 7?", Obj{"id": 7, "version": 0}}.digest()
+	for _, tc := range []struct {
+		name, tool, note string
+		ran              int
+	}{
+		{"same call", "test_change", "agreed", 1},
+		{"other arguments", "test_change", "changed", 0},
+		{"another tool's answer", "test_other", "agreed", 0},
+	} {
+		f := newConfirmFixture(t, &mcp.ElicitResult{Action: "decline"})
+		_, err := f.session.CallTool(context.Background(), &mcp.CallToolParams{Name: "test_change", Arguments: map[string]any{"id": 7, "note": tc.note},
+			InputResponses: mcp.InputResponseMap{confirmKey: accept(true)}, RequestState: f.confirm.sign(tc.tool, agreed, digest, time.Now())})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if f.ran != tc.ran || len(f.asked) != 1-tc.ran {
+			t.Errorf("%s: ran %d, asked %d times", tc.name, f.ran, len(f.asked))
+		}
+	}
+}
+
+// An older client over stateless HTTP isn't asked, even if it says it can be.
+func TestConfirmUsesStatelessSetting(t *testing.T) {
+	f := newConfirmFixtureVersion(t, "2025-11-25", accept(true))
+	f.context.StatelessHTTP = true
+	res, _ := f.call(t, map[string]any{"id": 7})
+	if !res.IsError || len(f.asked) != 0 || f.ran != 0 {
+		t.Fatalf("asked %q, ran %d: %s", f.asked, f.ran, f.text(res))
+	}
+}
+
+// One answer sent many times at once acts once.
+func TestConfirmStateSingleUseConcurrently(t *testing.T) {
+	s := newConfirmState()
+	now := time.Now()
+	for i := range 1000 { // other answers, so that the calls overlap
+		s.used[strconv.Itoa(i)] = now.Add(time.Hour).Unix()
+	}
+	for range 50 {
+		state := s.sign("t", nil, nil, now)
+		var redeemed atomic.Int32
+		start := make(chan struct{})
+		var wg sync.WaitGroup
+		for range 100 {
+			wg.Go(func() {
+				<-start
+				if s.redeem(state, "t", nil, nil, now) {
+					redeemed.Add(1)
+				}
+			})
+		}
+		close(start)
+		wg.Wait()
+		if n := redeemed.Load(); n != 1 {
+			t.Fatalf("redeemed %d times", n)
+		}
+	}
+}
+
+func TestQuotedCutsLongNames(t *testing.T) {
+	if got, want := quoted(strings.Repeat("é", 101)), `"`+strings.Repeat("é", 100)+`…"`; got != want {
+		t.Errorf("quoted = %s", got)
+	}
+}
+
+// On older protocol versions both rounds are one call: an error after the question is an error.
+func TestConfirmAuditsErrorAfterQuestion(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "audit.log")
+	f := newConfirmFixtureVersion(t, "2025-11-25", accept(true), path)
+	f.onAsk = func() {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		f.gone = true
+	}
+	if res, _ := f.call(t, map[string]any{"id": 7}); !res.IsError {
+		t.Fatal("want an error")
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), `"outcome":"error"`) {
+		t.Fatalf("audit log:\n%s", b)
 	}
 }
