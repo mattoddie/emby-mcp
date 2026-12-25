@@ -6,8 +6,14 @@ For emby-mcp, the "public API" is the set of tool names, their arguments, the pr
 
 ## [Unreleased]
 
+### Added
+
+- The audit log records `asked_user` for a call that asked you to confirm and `declined` when you said no, and `confirmed_by` (`user`, or `argument` for `confirm: true`) when a confirmed change went ahead.
+
 ### Changed
 
+- **Breaking:** `emby_delete_collection`, `emby_delete_playlist` and a `replace_all` refresh with `emby_refresh_item` now ask you to confirm through your MCP client (elicitation), saying what will be lost. Where the client can ask, `confirm: true` no longer goes ahead by itself, so an unattended client that supports elicitation must answer the question. The answer counts once, only for that exact call, and expires after 10 minutes. It works over stdio, and over HTTP for clients on MCP protocol 2026-07-28 or later. Other clients need `confirm: true`, as before.
+- Dry runs of these tools no longer need `confirm: true`.
 - The website and docs moved to [mcp.mattoddie.dev/emby](https://mcp.mattoddie.dev/emby/), next to the other MCP servers. The old address, emby-mcp.mattoddie.dev, redirects there.
 
 ## [0.1.4] - 2026-12-12

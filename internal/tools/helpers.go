@@ -46,10 +46,6 @@ type rawArgs struct {
 	Raw bool `json:"raw,omitempty" jsonschema:"Return Emby's full objects instead of compact summaries (much larger)"`
 }
 
-type confirmArgs struct {
-	Confirm bool `json:"confirm,omitempty" jsonschema:"Must be true. Only set it once the user has agreed to this specific change"`
-}
-
 // cleanIDs trims, de-duplicates and checks a list of item IDs.
 func cleanIDs(ids []string, what string) ([]string, error) {
 	seen := map[string]bool{}

@@ -24,7 +24,9 @@ type auditEntry struct {
 	Tool      string `json:"tool"`
 	Arguments any    `json:"arguments"`
 	Outcome   string `json:"outcome"`
-	Error     string `json:"error,omitempty"`
+	// ConfirmedBy is who agreed to a call that needed confirming: user or argument.
+	ConfirmedBy string `json:"confirmed_by,omitempty"`
+	Error       string `json:"error,omitempty"`
 }
 
 // auditLog writes one JSON line per call of a tool that changes things.
@@ -56,14 +58,15 @@ func (l *auditLog) middleware(audited map[string]func(json.RawMessage) bool) mcp
 			if changes == nil || !changes(call.Params.Arguments) {
 				return next(ctx, method, req)
 			}
-			res, err := next(ctx, method, req)
-			l.record(call.Params.Name, call.Params.Arguments, res, err)
+			var confirmation string
+			res, err := next(context.WithValue(ctx, confirmationKey{}, &confirmation), method, req)
+			l.record(call.Params.Name, call.Params.Arguments, confirmation, res, err)
 			return res, err
 		}
 	}
 }
 
-func (l *auditLog) record(tool string, raw json.RawMessage, res mcp.Result, err error) {
+func (l *auditLog) record(tool string, raw json.RawMessage, confirmation string, res mcp.Result, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			l.warn(r)
@@ -93,6 +96,16 @@ func (l *auditLog) record(tool string, raw json.RawMessage, res mcp.Result, err 
 				e.Error = strings.TrimPrefix(t.Text, "Error: ")
 			}
 		}
+	}
+	switch confirmation {
+	case "user", "argument":
+		e.ConfirmedBy = confirmation
+	case "asked":
+		if e.Outcome == "ok" { // not when asking, or the call after the answer, failed
+			e.Outcome = "asked_user"
+		}
+	case "declined":
+		e.Outcome = "declined"
 	}
 	line, merr := json.Marshal(e)
 	if merr != nil {

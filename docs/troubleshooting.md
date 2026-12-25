@@ -111,13 +111,9 @@ A title matches several items, such as a film and its remake. Use one of the IDs
 
 Split the change into several calls. The assistant normally does this itself.
 
-**`replace_all overwrites every unlocked field with downloaded metadata, …`**
+**`delete a collection needs the user's confirmation, and this client can't ask them. …`** (or a playlist, or a metadata refresh)
 
-A "replace all" refresh needs `confirm: true`, because it can remove tags and edits. Lock the fields you want to keep first, then tell the assistant to go ahead. See [Locks and metadata refreshes](usage.md#locks-and-metadata-refreshes).
-
-**`deleting the collection "…" (id …) can't be undone. Call again with confirm: true once the user agrees`**
-
-Deletes need an explicit confirmation. Tell the assistant you do want it deleted. The same applies to playlists.
+Deletes and "replace all" refreshes ask you first, but your MCP client doesn't support that (elicitation), or it connects over HTTP with an MCP protocol version before 2026-07-28. Tell the assistant you agree, and it can call again with `confirm: true`. Before a "replace all" refresh, lock the fields you want to keep. See [Confirming what can't be undone](usage.md#confirming-what-cant-be-undone) and [Locks and metadata refreshes](usage.md#locks-and-metadata-refreshes).
 
 **`there is already a collection called "…" (id …)`**
 
@@ -143,7 +139,7 @@ Emby is busy or having problems. emby-mcp has already retried reads a few times;
 
 After `emby_update_item`, or `emby_add_tags` with `lock: true`, the result can say that Emby *linked … to a different person with the same name*.
 
-When an item is saved, Emby matches its cast and crew by name, as its own metadata editor does. If two people share a name, the item can end up linked to the wrong one. To link them by their TMDb ID again, refresh the item with `emby_refresh_item` and `mode: "replace_all"` (which needs `confirm: true`). Lock the fields you want to keep, such as Tags, first. Plain tagging without `lock` doesn't save the whole item and isn't affected. See [Cast and crew after a save](usage.md#cast-and-crew-after-a-save).
+When an item is saved, Emby matches its cast and crew by name, as its own metadata editor does. If two people share a name, the item can end up linked to the wrong one. To link them by their TMDb ID again, refresh the item with `emby_refresh_item` and `mode: "replace_all"` (which asks you first). Lock the fields you want to keep, such as Tags, first. Plain tagging without `lock` doesn't save the whole item and isn't affected. See [Cast and crew after a save](usage.md#cast-and-crew-after-a-save).
 
 ## Results look wrong
 

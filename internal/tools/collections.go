@@ -197,14 +197,29 @@ func registerCollections(c *Context) {
 		return changeMembers(ctx, c, a.Collection, a.ItemIDs, false)
 	})
 
-	add(c, Def{
-		Toolset: "collections", Name: "emby_delete_collection", Title: "Delete a collection",
-		Description: "Delete a collection. The films and episodes in it are not touched: only the collection itself goes. Needs confirm: true.",
-		Gate:        Delete, Destructive: true,
-	}, func(ctx context.Context, a struct {
+	type deleteArgs struct {
 		Collection string `json:"collection" jsonschema:"The collection's ID or exact name"`
-		confirmArgs
-	}) (any, error) {
+	}
+	addConfirmed(c, Def{
+		Toolset: "collections", Name: "emby_delete_collection", Title: "Delete a collection",
+		Description: "Delete a collection. The films and episodes in it are not touched: only the collection itself goes." + confirmDescription,
+		Gate:        Delete, Destructive: true,
+	}, func(ctx context.Context, a *deleteArgs) (question, error) {
+		uid, err := cl.UserID(ctx, "")
+		if err != nil {
+			return question{}, err
+		}
+		col, err := findCollection(ctx, c, uid, a.Collection)
+		if err != nil {
+			return question{}, err
+		}
+		holds, _, err := members(ctx, c, uid, emby.Str(col, "Id"), false, 0)
+		if err != nil {
+			return question{}, err
+		}
+		a.Collection = emby.Str(col, "Id")
+		return deleteQuestion(col, holds)
+	}, func(ctx context.Context, a deleteArgs) (any, error) {
 		uid, err := cl.UserID(ctx, "")
 		if err != nil {
 			return nil, err
@@ -213,21 +228,30 @@ func registerCollections(c *Context) {
 		if err != nil {
 			return nil, err
 		}
-		return deleteContainer(ctx, c, col, a.Confirm)
+		return deleteContainer(ctx, c, col)
 	})
 }
 
+// containerKind is "collection" or "playlist", and refuses anything else: deleting it would
+// delete media files from disk.
+func containerKind(item Obj) (string, error) {
+	switch typ := emby.Str(item, "Type"); typ {
+	case "BoxSet":
+		return "collection", nil
+	case "Playlist":
+		return "playlist", nil
+	default:
+		return "", fmt.Errorf("%s is a %s; only collections and playlists can be deleted", emby.Str(item, "Name"), typ)
+	}
+}
+
 // deleteContainer deletes a collection or playlist, after checking its type.
-func deleteContainer(ctx context.Context, c *Context, item Obj, confirm bool) (any, error) {
-	typ, id, name := emby.Str(item, "Type"), emby.Str(item, "Id"), emby.Str(item, "Name")
-	if typ != "BoxSet" && typ != "Playlist" {
-		// Deleting anything else would delete media files from disk.
-		return nil, fmt.Errorf("%s is a %s; only collections and playlists can be deleted", name, typ)
+func deleteContainer(ctx context.Context, c *Context, item Obj) (any, error) {
+	what, err := containerKind(item)
+	if err != nil {
+		return nil, err
 	}
-	what := map[string]string{"BoxSet": "collection", "Playlist": "playlist"}[typ]
-	if !confirm {
-		return nil, fmt.Errorf("deleting the %s %q (id %s) can't be undone. Call again with confirm: true once the user agrees", what, name, id)
-	}
+	id, name := emby.Str(item, "Id"), emby.Str(item, "Name")
 	emby.SetCurrent(ctx, emby.Summary(item, false))
 	if err := c.Client.Post(ctx, "/Items/"+id+"/Delete", nil, nil, nil); err != nil {
 		return nil, err

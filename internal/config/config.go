@@ -68,6 +68,9 @@ type Tools struct {
 	// AuditLog is where calls of tools that change things are recorded
 	// (EMBY_AUDIT_LOG): a file path, AuditLogStderr, or "" for no log.
 	AuditLog string
+	// StatelessHTTP is set for the http transport, which serves each request on its own:
+	// clients on older protocol versions can't be asked to confirm there.
+	StatelessHTTP bool
 }
 
 // AuditLogStderr is the EMBY_AUDIT_LOG value that writes the audit log to standard error.
@@ -269,6 +272,7 @@ func Load(env Env) (*Config, error) {
 	t.AllowWrites = getBool("EMBY_ALLOW_WRITES", false)
 	t.AllowDeletes = getBool("EMBY_ALLOW_DELETES", false)
 	t.AuditLog = get("EMBY_AUDIT_LOG")
+	t.StatelessHTTP = cfg.Transport == "http"
 	toolsets := or(get("EMBY_TOOLSETS"), "all")
 	deny := get("EMBY_DENY_TOOLS")
 	if firstErr != nil {

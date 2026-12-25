@@ -13,6 +13,7 @@ Once the server is connected, just talk to your assistant about your library. Th
 - [Collections](#collections)
 - [Playlists](#playlists)
 - [Watched state and favourites](#watched-state-and-favourites)
+- [Confirming what can't be undone](#confirming-what-cant-be-undone)
 - [Previewing a change](#previewing-a-change)
 - [The raw API tool](#the-raw-api-tool)
 - [Tips for good results](#tips-for-good-results)
@@ -125,7 +126,7 @@ Locked fields are left alone by every refresh. To keep your work:
 - `emby_update_item` locks the fields it edits, unless `lock_edited: false`. `lock_fields` and `unlock_fields` lock or unlock any of Emby's lockable fields, such as `Tags`, `Genres`, `Overview` or `Cast`, without editing them, and `lock_all` locks or unlocks the whole item.
 - `emby_create_collection` with `lock: true` stops refreshes renaming the collection or changing its description.
 
-`emby_refresh_item` runs a refresh for up to 500 items: `missing` (the default) fills in what's missing, `scan` only rescans the files, and `replace_all` overwrites every unlocked field, so it needs `confirm: true`. A series or collection refreshes its contents too. The refresh runs in the background on the server, so the new metadata appears a little later.
+`emby_refresh_item` runs a refresh for up to 500 items: `missing` (the default) fills in what's missing, `scan` only rescans the files, and `replace_all` overwrites every unlocked field, so you're [asked to confirm](#confirming-what-cant-be-undone) first. A series or collection refreshes its contents too. The refresh runs in the background on the server, so the new metadata appears a little later.
 
 If you use "replace all" refreshes yourself in Emby, ask the assistant to lock what it tags.
 
@@ -157,7 +158,7 @@ The tools:
 - `emby_list_collections` lists the collections with how many items each holds, and `emby_get_collection` shows one in release order with each item's watched state.
 - `emby_create_collection` creates a collection from up to 500 items, with an optional description. It refuses a name that's already a collection, unless `allow_duplicate: true`: add to the existing one instead.
 - `emby_add_to_collection` and `emby_remove_from_collection` change what's in it. Removing an item only takes it out of the collection; it stays in the library.
-- `emby_delete_collection` deletes the collection itself, never the films in it. It needs `EMBY_ALLOW_DELETES` and `confirm: true`.
+- `emby_delete_collection` deletes the collection itself, never the films in it. It needs `EMBY_ALLOW_DELETES`, and [asks you first](#confirming-what-cant-be-undone).
 
 ## Playlists
 
@@ -166,7 +167,7 @@ Playlists are ordered lists, such as a film marathon or a run of episodes. Each 
 - `emby_create_playlist` creates one from items in the order given. `media_type` is `Video` or `Audio`, worked out from the items when left out.
 - `emby_add_to_playlist` adds items to the end, in order, skipping ones already in it unless `allow_repeats: true`. `emby_remove_from_playlist` takes every entry of the items given out of it.
 - `emby_get_playlist` shows the items in order with the total running time.
-- `emby_delete_playlist` deletes the playlist, never its items. It needs `EMBY_ALLOW_DELETES` and `confirm: true`.
+- `emby_delete_playlist` deletes the playlist, never its items. It needs `EMBY_ALLOW_DELETES`, and [asks you first](#confirming-what-cant-be-undone).
 
 ## Watched state and favourites
 
@@ -174,9 +175,21 @@ Both are per user. `emby_set_played` marks up to 500 items watched or unwatched,
 
 > *"Mark the whole of season 1 as watched for Alex."*
 
+## Confirming what can't be undone
+
+Deleting a collection or playlist, and a "replace all" metadata refresh, ask you before going ahead. Your MCP client shows the question:
+
+> Permanently delete the collection "Christmas Classics" (id 201, 24 items)? Its description, artwork and tags are lost; the items themselves stay in the library. This can't be undone.
+
+Tick the box and accept to go ahead. Declining or dismissing it changes nothing, and the model is told not to try again unless you ask. The answer only counts once, for that exact call: if the model changes the arguments, or what's in the collection or playlist changes before you answer, you're asked again. For a refresh of a series or a library, only its name, type and size are checked, not every episode or film in it. It expires after 10 minutes. [Dry runs](#previewing-a-change) never ask.
+
+This uses MCP *elicitation*. It works over stdio with clients that support elicitation, and over HTTP with clients on MCP protocol version 2026-07-28 or later. Older clients over HTTP can't be asked, because the server answers each HTTP request on its own. Over HTTP the answer must reach the same server process that asked, so run one instance. After a restart in between you're simply asked again, but behind a load balancer with several instances a yes may never count. Where the client can't ask, these tools need `confirm: true` instead, which the model should only pass once you've agreed.
+
+Nothing else asks. Most other changes can be put back with another call; start a big one with a dry run. One to watch is marking a whole series unplayed with `emby_set_played`: which episodes had been watched can't be brought back. The raw API tool (`emby_api_request`, in the opt-in `raw` toolset) never asks, so leave it off if you rely on confirmations.
+
 ## Previewing a change
 
-Every tool that changes something takes `dry_run: true`. The call is checked as usual (IDs, names, values, `confirm`) and reads what it needs from Emby, but nothing is changed. Instead you get the first request it would send, the current state of what it would change, a field-by-field list of the changes, and the plan: for a bulk change, every item and what would happen to it.
+Every tool that changes something takes `dry_run: true`. The call is checked as usual (IDs, names, values) and reads what it needs from Emby, but nothing is changed. Instead you get the first request it would send, the current state of what it would change, a field-by-field list of the changes, and the plan: for a bulk change, every item and what would happen to it.
 
 ```json
 {

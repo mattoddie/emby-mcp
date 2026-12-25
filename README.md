@@ -49,7 +49,7 @@ Ask about your library in plain English. The assistant picks from **34 tools** t
   - A tiny Docker image (`ghcr.io/mattoddie/emby-mcp`, about 21 MB) for `linux/amd64` and `linux/arm64`, on a distroless base with no shell or package manager, running as a non-root user and needing no volume. It serves Streamable HTTP for a long-running service.
   - A one-click extension bundle (`.mcpb`) for Claude Desktop.
   - Plain binaries for macOS, Linux and Windows on `amd64` and `arm64`.
-- **🛡️ Safe by default.** The server is read-only unless you turn on writes, and deleting collections and playlists is a second switch on top. The delete tools never touch media files. Tools that aren't allowed aren't registered at all, a "replace all" metadata refresh needs an explicit confirmation, and every tool that changes something can show you the change first with a dry run.
+- **🛡️ Safe by default.** The server is read-only unless you turn on writes, and deleting collections and playlists is a second switch on top. The delete tools never touch media files. Tools that aren't allowed aren't registered at all, deletes and "replace all" metadata refreshes ask you first through your MCP client, and every tool that changes something can show you the change first with a dry run.
 - **🏷️ Made for curation.** Tag hundreds of films in one call, find what's still untagged, rename or merge tags, build collections and playlists, and lock fields so a metadata refresh doesn't undo your work.
 - **🏠 Private.** It talks only to your own Emby server, with an API key you create in the Emby dashboard. No cloud service or extra account is involved.
 - **🎛️ Tunable.** Expose only the toolsets you need, or deny single tools, which keeps the model's context small and focused.

@@ -55,6 +55,7 @@ internal/
     ├── tools.go         # the registration framework: Def, Gate, add[In](), schemas with enums and ranges, dry-run results
     ├── server.go        # NewServer(): server instructions, registers every toolset and the prompts
     ├── helpers.go       # cleaning ID and name lists, resolving an item by ID or title, bulk workers, list results
+    ├── confirm.go       # asking the user before something is lost for good: signed request state, the questions
     ├── audit.go         # the audit log (EMBY_AUDIT_LOG): middleware recording calls that change things, secret redaction
     ├── prompts.go       # the built-in MCP prompts
     ├── raw.go           # the raw API tool, with its path checks and delete gate
@@ -132,9 +133,9 @@ The input struct **is** the tool's argument schema:
 - `omitempty` makes it optional. Without it, the argument is required.
 - The `jsonschema` tag is the argument's description, which the model reads. Every argument needs one.
 - Use pointers (`*string`, `*int`, `*bool`, `*float64`) for optional values where an empty or zero value means something, so "not given" and "set to empty" differ. `emby_update_item` relies on this to clear a field.
-- Embedded structs, such as `userArgs`, `rawArgs`, `confirmArgs` or `tagArgs`, add their fields to the tool.
+- Embedded structs, such as `userArgs`, `rawArgs` or `tagArgs`, add their fields to the tool.
 - Tools without arguments take `NoArgs`.
-- Don't add `dry_run` yourself: `add()` adds it to tools that can change things.
+- Don't add `dry_run` or `confirm` yourself: `add()` adds `dry_run` to tools that can change things, and `addConfirmed()` adds `confirm`.
 
 ### The `Def`
 
@@ -151,6 +152,10 @@ The input struct **is** the tool's argument schema:
 | `Ranges` | Sets the minimum and maximum of number arguments, keyed by argument name. Validate in the handler too. |
 | `Keys` | Restricts the keys of object arguments, keyed by argument name. |
 | `Changes` | For a `Read` tool that can still change things (the raw API tool): says whether a call with these arguments does, so it gets `dry_run` and is audited. |
+
+### Tools that ask first
+
+A tool that can lose something for good (every `Delete` tool, and a "replace all" refresh) is registered with `addConfirmed[In]()` instead of `add[In]()`. It takes one more function, before the handler, that returns a `question`: the text shown to the user, with names in `quoted()` because the model can set them, and the record it describes. The answer only counts while both are unchanged, so leave out values that change by themselves. Return no text when these arguments lose nothing. The function should refuse whatever the handler would refuse. It gets a pointer to the arguments: put the ID it found in place of a name, so the handler acts on exactly what the user saw. The `confirm` argument, the signed request state and the audit log fields are added for you (`confirm.go`), and a test fails if a delete tool doesn't ask.
 
 ### Helpers
 
@@ -181,7 +186,7 @@ The input struct **is** the tool's argument schema:
 
 - **Fewer, broader tools beat many narrow ones.** One search tool with many optional filters is easier for a model than a tool per filter.
 - **Built for bulk.** Curation means hundreds of items. Take lists of IDs, skip items that are already done, and report per item, so one call does a whole batch.
-- **Never surprise.** Changes are explicit and validated. Anything that can lose work, such as a "replace all" refresh or a delete, needs `confirm: true`. Nothing deletes media.
+- **Never surprise.** Changes are explicit and validated. Anything that can lose work, such as a "replace all" refresh or a delete, asks the user first. Nothing deletes media.
 - **Don't wipe data.** When an endpoint replaces a whole object, read it in full first, send it back with only the intended changes, and check the result.
 - **Errors should teach.** Return messages that tell the model, or the user, how to fix the call, such as the list of user or library names.
 - **Do what Emby's own apps do.** Use the documented endpoints in `/emby/openapi.json`, as the Emby web app uses them.

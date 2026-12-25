@@ -302,16 +302,45 @@ func registerMetadata(c *Context) {
 		return out, nil
 	})
 
-	add(c, Def{
-		Toolset: "metadata", Name: "emby_refresh_item", Gate: Write, Title: "Refresh metadata",
-		Description: "Ask Emby to refresh items' metadata and images from the internet (TMDb, TVDb...), as \"Refresh metadata\" in Emby. mode missing (default) fills in what's missing and keeps everything else; scan only rescans the files; replace_all downloads all metadata again and overwrites every field that isn't locked, which can remove tags and edits made in Emby, so it needs confirm: true. A series or collection refreshes its contents too. Refreshing runs in the background on the server.",
-		Enums:       map[string][]string{"mode": {"missing", "scan", "replace_all"}},
-	}, func(ctx context.Context, a struct {
+	type refreshArgs struct {
 		ItemIDs       []string `json:"item_ids" jsonschema:"IDs of the items to refresh (up to 500)"`
 		Mode          string   `json:"mode,omitempty" jsonschema:"missing (default), scan or replace_all"`
 		ReplaceImages bool     `json:"replace_images,omitempty" jsonschema:"Download all images again too (with replace_all)"`
-		confirmArgs
-	}) (any, error) {
+	}
+	addConfirmed(c, Def{
+		Toolset: "metadata", Name: "emby_refresh_item", Gate: Write, Title: "Refresh metadata",
+		Description: "Ask Emby to refresh items' metadata and images from the internet (TMDb, TVDb...), as \"Refresh metadata\" in Emby. mode missing (default) fills in what's missing and keeps everything else; scan only rescans the files; replace_all downloads all metadata again and overwrites every field that isn't locked, which can remove tags and edits made in Emby, so lock the fields to keep first (emby_update_item lock_fields, or emby_add_tags lock), and it asks the user to confirm (or needs confirm: true when the client can't ask). A series or collection refreshes its contents too. Refreshing runs in the background on the server.",
+		Enums:       map[string][]string{"mode": {"missing", "scan", "replace_all"}},
+	}, func(ctx context.Context, a *refreshArgs) (question, error) {
+		if a.Mode != "replace_all" {
+			return question{}, nil // keeps what's there
+		}
+		ids, err := cleanIDs(a.ItemIDs, "item")
+		if err != nil {
+			return question{}, err
+		}
+		uid, err := cl.UserID(ctx, "")
+		if err != nil {
+			return question{}, err
+		}
+		found, err := cl.ItemsByID(ctx, uid, ids, "ChildCount,RecursiveItemCount")
+		if err != nil {
+			return question{}, err
+		}
+		holds := map[string][]Obj{}
+		for _, id := range ids {
+			switch emby.Str(found[id], "Type") {
+			case "BoxSet":
+				holds[id], _, err = members(ctx, c, uid, id, false, 0)
+			case "Playlist":
+				holds[id], err = playlistEntries(ctx, c, uid, id)
+			}
+			if err != nil {
+				return question{}, err
+			}
+		}
+		return refreshQuestion(ids, found, holds, a.ReplaceImages), nil
+	}, func(ctx context.Context, a refreshArgs) (any, error) {
 		ids, err := cleanIDs(a.ItemIDs, "item")
 		if err != nil {
 			return nil, err
@@ -327,9 +356,6 @@ func registerMetadata(c *Context) {
 			q.Set("MetadataRefreshMode", "Default")
 			q.Set("ImageRefreshMode", "Default")
 		case "replace_all":
-			if !a.Confirm {
-				return nil, errors.New("replace_all overwrites every unlocked field with downloaded metadata, which can remove tags, edited titles and other changes made in Emby. Lock the fields to keep first (emby_update_item lock_fields, or emby_add_tags lock), and call again with confirm: true once the user agrees")
-			}
 			q.Set("MetadataRefreshMode", "FullRefresh")
 			q.Set("ImageRefreshMode", "FullRefresh")
 			q.Set("ReplaceAllMetadata", "true")
