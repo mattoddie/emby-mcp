@@ -2,6 +2,7 @@ package emby
 
 import (
 	"context"
+	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -50,7 +51,7 @@ func TestUnsureChangesSaySo(t *testing.T) {
 	}
 	short, cancel := context.WithTimeout(ctx, 50*time.Millisecond)
 	defer cancel()
-	if err := c.Post(short, "/slow", nil, nil, nil); err == nil || !strings.Contains(err.Error(), warning) {
+	if err := c.Post(short, "/slow", nil, nil, nil); err == nil || !strings.Contains(err.Error(), warning) || !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("cancelled POST: %v", err)
 	}
 	if err := c.Post(ctx, "/400", nil, nil, nil); err == nil || strings.Contains(err.Error(), warning) {

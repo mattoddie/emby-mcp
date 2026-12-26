@@ -11,7 +11,9 @@ If you've enabled the raw API tool and use the [audit log](docs/configuration.md
 ### Security
 
 - The raw API tool (`emby_api_request`, off by default) could be made to delete media files, which it should never do. Emby accepts the same path written in other ways, such as `/Items/{Id}/Delete/` or `/Items/{Id}/Delete.json`, and those got past the check. The same went for the requests that need `EMBY_ALLOW_DELETES`, such as `/System/Shutdown/`. If you use this tool, upgrade, or take `raw` out of `EMBY_TOOLSETS`.
-- The raw API tool never deletes live TV recordings either, because Emby deletes their files. Changing a user (`POST /Users/{Id}`) and signing in as one need `EMBY_ALLOW_DELETES`, like the other changes to users.
+- The raw API tool never deletes live TV recordings either, because Emby deletes their files. Changing a user (`POST /Users/{Id}`), signing in as one, resetting a forgotten password and the setup wizard (`/Startup/...`) need `EMBY_ALLOW_DELETES`, like the other changes to users.
+- The raw API tool only sends `POST` and `DELETE` to paths of plain letters, digits and punctuation, because Emby may ignore invisible characters that would get a path past the checks.
+- The raw API tool refuses to send `[redacted]` to Emby. Changing an object it had returned and sending it back replaced the real password or key.
 - The audit log no longer includes the passwords in a request that changes one or signs in, profile PINs, or API keys in a path or a link. The raw API tool hides them in its results and dry runs too.
 
 ### Added
@@ -26,8 +28,8 @@ If you've enabled the raw API tool and use the [audit log](docs/configuration.md
 
 ### Fixed
 
-- `emby_rename_tag` no longer loses the tag on an item when adding the new one fails, and no longer reports success then. Failures are listed under `failed`, and the result says when it lists only the first 100 changed items.
-- Tools that take a title now only accept the exact one, in any letter case, as documented. Before, "Classics" matched "Christmas Classics" if nothing else did, so the wrong item could be edited or the wrong collection deleted.
+- `emby_rename_tag` keeps the old tag on an item when adding the new one fails, and no longer reports success then. If only the letter case changes, the old spelling has to go first, so the result says when an item ended up with neither. Failures are listed under `failed`, and the result says when it lists only the first 100 changed items.
+- Tools that take a title now only accept the exact one, in any letter case. That was already documented, except for `emby_get_item`, which took part of a title if only one item matched. Before, "Classics" matched "Christmas Classics" if nothing else did, so the wrong item could be edited or the wrong collection deleted.
 - When a change gets no clear answer from Emby (a timeout, a dropped connection or a server error), the error says it may have been made and to check first.
 - `emby_set_played` with `played: false` works on a series or season that's only partly watched.
 - `emby_create_collection` says so when it can't set the description, and `emby_create_playlist` counts a repeated item once.

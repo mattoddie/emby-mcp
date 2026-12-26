@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"io"
 	"log"
+	"net/url"
 	"os"
 	"regexp"
 	"strings"
@@ -178,24 +179,42 @@ func redactSecrets(v any) any {
 }
 
 var (
-	// urlSecretRe is a secret in a link's query string, such as the API key in the stream links
-	// Emby returns.
-	urlSecretRe = regexp.MustCompile(`(?i)([?&](?:api_?key|access_?token|x-emby-token|x-mediabrowser-token|token|password|pw)=)[^&\s"'<>]+`)
+	// paramRe is a parameter of a query string, by itself or in a link, such as the API key in the
+	// stream links Emby returns.
+	paramRe = regexp.MustCompile(`(^|[?&](?:amp;)?)([\w.%-]+)=([^&\s"'<>]+)`)
+	// userInfoRe is a user name and password in a link: http://name:password@host.
+	userInfoRe = regexp.MustCompile(`(://)[^/?#@\s"'<>]+@`)
 	// authKeyRe is an API key in a path: /Auth/Keys/{key}.
-	authKeyRe = regexp.MustCompile(`(?i)(auth(?:/|%2f)+keys(?:/|%2f)+)[^/%?\s"]+`)
+	authKeyRe = regexp.MustCompile(`(?i)(auth(?:/|%2f)+keys(?:/|%2f)+)(?:[^/%?\s"]|%[013-9a-f][0-9a-f]|%2[0-9a-e])+`)
 )
 
-// redactText hides the secrets in a link, a path or a string of JSON.
+// redactText hides the secrets in a link, a path, a query string or a string of JSON.
 func redactText(s string) string {
 	if t := strings.TrimSpace(s); strings.HasPrefix(t, "{") || strings.HasPrefix(t, "[") {
+		d := json.NewDecoder(strings.NewReader(t))
+		d.UseNumber() // keeps long numbers as they are
 		var v any
-		if json.Unmarshal([]byte(t), &v) == nil {
-			if b, err := json.Marshal(redactSecrets(v)); err == nil {
-				return string(b)
+		if d.Decode(&v) == nil && !d.More() {
+			before, _ := json.Marshal(v)
+			if after, err := json.Marshal(redactSecrets(v)); err == nil && string(after) != string(before) {
+				return string(after)
 			}
+			return s
 		}
 	}
-	return authKeyRe.ReplaceAllString(urlSecretRe.ReplaceAllString(s, "${1}[redacted]"), "${1}[redacted]")
+	s = paramRe.ReplaceAllStringFunc(s, func(p string) string {
+		m := paramRe.FindStringSubmatch(p)
+		name, err := url.QueryUnescape(m[2])
+		if err != nil {
+			name = m[2]
+		}
+		if !secretKey(name) || m[3] == "true" || m[3] == "false" {
+			return p
+		}
+		return m[1] + m[2] + "=[redacted]"
+	})
+	s = userInfoRe.ReplaceAllString(s, "${1}[redacted]@")
+	return authKeyRe.ReplaceAllString(s, "${1}[redacted]")
 }
 
 func secretKey(k string) bool {

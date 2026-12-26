@@ -407,7 +407,9 @@ func renameTag(ctx context.Context, c *Context, ids []string, from, to string) (
 	}
 	var next []string
 	for _, id := range ids {
-		if r := results[id]; r != nil && r.Error != "" {
+		// A failed removal may have been made all the same. The second step reads the item again,
+		// and only adds the new spelling if the old one is gone.
+		if r := results[id]; r != nil && r.Error != "" && !caseOnly {
 			failed = append(failed, *r)
 			continue
 		}
@@ -418,8 +420,21 @@ func renameTag(ctx context.Context, c *Context, ids []string, from, to string) (
 	}
 	second, err := step(next, caseOnly)
 	if err != nil {
-		if caseOnly {
-			err = fmt.Errorf("the tag %q was removed from %s, but %q couldn't be added: %w", from, plural(len(next), "item"), to, err)
+		for _, id := range next {
+			r := results[id]
+			if r == nil {
+				r = &itemResult{ID: id}
+			}
+			switch {
+			case r.Error != "":
+			case caseOnly:
+				r.Error = fmt.Sprintf("%q was removed, but %q couldn't be added, so the item has neither. Add it with emby_add_tags.", from, to)
+			case len(r.Change) > 0:
+				r.Error = fmt.Sprintf("%q was added, but %q couldn't be removed, so the item has both.", to, from)
+			default:
+				r.Error = fmt.Sprintf("%q couldn't be removed.", from)
+			}
+			failed = append(failed, *r)
 		}
 		return nil, failed, err
 	}
@@ -438,7 +453,11 @@ func renameTag(ctx context.Context, c *Context, ids []string, from, to string) (
 		results[r.ID] = &r
 	}
 	for _, id := range next {
-		if r := results[id]; r != nil && r.Error == "" {
+		switch r := results[id]; {
+		case r == nil:
+		case r.Error != "":
+			failed = append(failed, *r)
+		default:
 			changed = append(changed, *r)
 		}
 	}

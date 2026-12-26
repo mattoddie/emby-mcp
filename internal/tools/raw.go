@@ -24,8 +24,10 @@ var rawDangerous = []*regexp.Regexp{
 	regexp.MustCompile(`(?i)/delete$`),
 	regexp.MustCompile(`(?i)^/system/(restart|shutdown)$`),
 	regexp.MustCompile(`(?i)^/auth/`),
-	regexp.MustCompile(`(?i)^/users/[^/]+/(password|policy|configuration|easypassword|connect)`),
+	regexp.MustCompile(`(?i)^/users/[^/]+/(password|policy|configuration|easypassword|connect|authenticate)`),
 	regexp.MustCompile(`(?i)^/users/[^/]+$`),
+	regexp.MustCompile(`(?i)^/users/forgotpassword/`),
+	regexp.MustCompile(`(?i)^/startup/`), // the setup wizard, which renames the first user and sets their password
 	regexp.MustCompile(`(?i)^/library/virtualfolders`),
 	regexp.MustCompile(`(?i)^/packages/installed`),
 	regexp.MustCompile(`(?i)^/plugins/`),
@@ -56,6 +58,16 @@ func normalRawPath(p string) string {
 		p = t
 	}
 	return p
+}
+
+// plainPath is a path of visible ASCII only. Emby compares paths by the rules of its language, which
+// ignore invisible characters such as a soft hyphen, so those would get a path past the checks.
+var plainPath = regexp.MustCompile(`^[!-~]+$`)
+
+// holdsRedacted says whether any of vs contains a value that redactSecrets hid.
+func holdsRedacted(vs ...any) bool {
+	b, err := json.Marshal(vs)
+	return err == nil && strings.Contains(string(b), "[redacted]")
 }
 
 // rawMaxOutput is the most JSON the raw tool returns.
@@ -89,6 +101,9 @@ func registerRaw(c *Context) {
 		if err := checkRawPath(p); err != nil {
 			return nil, err
 		}
+		if method != "GET" && !plainPath.MatchString(p) {
+			return nil, fmt.Errorf("the path of a %s request must be plain letters, digits and punctuation: no spaces, accents or invisible characters", method)
+		}
 		p = normalRawPath(p)
 		plain := rawFormat.ReplaceAllString(p, "")
 		if method != "GET" && (rawMediaDelete.MatchString(plain) || (method == "DELETE" && rawMediaPath.MatchString(plain))) {
@@ -102,6 +117,9 @@ func registerRaw(c *Context) {
 			return nil, errors.New("writes are disabled. Set EMBY_ALLOW_WRITES=true to allow requests other than GET")
 		case (method == "DELETE" || dangerousPath(plain)) && !c.AllowDeletes:
 			return nil, fmt.Errorf("%s %s deletes something, restarts the server or changes users, API keys, plugins or library folders, which needs EMBY_ALLOW_DELETES=true", method, p)
+		}
+		if method != "GET" && holdsRedacted(a.Query, a.Body) {
+			return nil, errors.New("the request contains [redacted], which stands for a secret that was hidden from you. Sending it would replace the real value: leave that field out if Emby allows it, or ask the user to make this change in Emby")
 		}
 		q := url.Values{}
 		for k, v := range a.Query {
