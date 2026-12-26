@@ -148,8 +148,8 @@ func forEach[T any](ctx context.Context, jobs []T, fn func(T) error) []error {
 	return errs
 }
 
-// resolveItem finds one item by ID, or by a name that matches exactly one
-// item of the given types.
+// resolveItem finds one item by ID, or by its exact name (in any letter case) when only one
+// item of the given types has it. A partial match isn't enough: it could change the wrong item.
 func resolveItem(ctx context.Context, c *Context, userID, ref string, types ...string) (Obj, error) {
 	ref = strings.TrimSpace(ref)
 	if ref == "" {
@@ -161,7 +161,7 @@ func resolveItem(ctx context.Context, c *Context, userID, ref string, types ...s
 			return item, err
 		}
 	}
-	q := url.Values{"SearchTerm": {ref}, "Recursive": {"true"}, "Limit": {"25"}, "Fields": {emby.ListFields}, "EnableImages": {"false"}}
+	q := url.Values{"SearchTerm": {ref}, "Recursive": {"true"}, "Limit": {"500"}, "Fields": {emby.ListFields}, "EnableImages": {"false"}}
 	if len(types) > 0 {
 		q.Set("IncludeItemTypes", strings.Join(types, ","))
 	}
@@ -175,9 +175,6 @@ func resolveItem(ctx context.Context, c *Context, userID, ref string, types ...s
 			exact = append(exact, it)
 		}
 	}
-	if len(exact) == 0 {
-		exact = items // a unique partial match will do; several are listed below
-	}
 	what := "item"
 	if len(types) == 1 {
 		what = map[string]string{"BoxSet": "collection", "Playlist": "playlist"}[types[0]]
@@ -186,13 +183,25 @@ func resolveItem(ctx context.Context, c *Context, userID, ref string, types ...s
 	case 1:
 		return c.Client.Item(ctx, userID, emby.Str(exact[0], "Id"))
 	case 0:
-		return nil, fmt.Errorf("no %s called %q", what, ref)
+		if len(items) == 0 {
+			return nil, fmt.Errorf("no %s called %q", what, ref)
+		}
+		return nil, fmt.Errorf("no %s is called exactly %q; did you mean one of these? Give its ID: %s", what, ref, listChoices(items))
 	}
+	return nil, fmt.Errorf("%q matches more than one %s; give the ID of one of: %s", ref, what, listChoices(exact))
+}
+
+// listChoices lists up to 25 items to choose from, with their IDs.
+func listChoices(items []Obj) string {
 	var choices []string
-	for _, it := range exact {
+	for i, it := range items {
+		if i == 25 {
+			choices = append(choices, fmt.Sprintf("and %d more", len(items)-i))
+			break
+		}
 		choices = append(choices, fmt.Sprintf("%s (%s, id %s)", emby.Str(it, "Name"), yearOrType(it), emby.Str(it, "Id")))
 	}
-	return nil, fmt.Errorf("%q matches more than one %s; give the ID of one of: %s", ref, what, strings.Join(choices, "; "))
+	return strings.Join(choices, "; ")
 }
 
 func yearOrType(it Obj) string {

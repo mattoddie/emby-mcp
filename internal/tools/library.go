@@ -172,7 +172,7 @@ func registerLibrary(c *Context) {
 
 	add(c, Def{
 		Toolset: "library", Name: "emby_get_item", Title: "Item details",
-		Description: "Everything about one item: title, original title, year and premiere date, ratings, runtime, plot, tagline, genres, tags, studios, the collections it's in, directors, writers and cast, provider IDs (TMDb, IMDb, TVDb), date added, file path, media (resolution, HDR, codecs, audio and subtitle tracks, size), locked metadata fields, and the user's watched state and progress. Give the ID, or a title that matches one item.",
+		Description: "Everything about one item: title, original title, year and premiere date, ratings, runtime, plot, tagline, genres, tags, studios, the collections it's in, directors, writers and cast, provider IDs (TMDb, IMDb, TVDb), date added, file path, media (resolution, HDR, codecs, audio and subtitle tracks, size), locked metadata fields, and the user's watched state and progress. Give the ID, or its exact title.",
 	}, func(ctx context.Context, a struct {
 		Item string `json:"item" jsonschema:"The item's ID, or its exact title"`
 		userArgs

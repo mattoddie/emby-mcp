@@ -97,7 +97,7 @@ The server includes six prompts. Each one is a ready-made, multi-step request th
 
 `emby_search_items` is the main finder. It combines any filters: text, item type, library, genres, tags (or `untagged: true`), years, parental rating, community and critic ratings, a person and their role, studio, watched or favourite, in progress, and missing metadata. Results are compact (ID, title, year, rating, runtime, genres, tags and watched state), sorted and paged: when there are more, the result has `next_offset` for the next call. `include_overview: true` adds a short plot summary, which the model needs to judge things like mood or theme.
 
-Items are addressed by their Emby ID, which the search and list tools return. Tools that take one item, collection or playlist also accept its exact title. When a title is ambiguous, the error lists the matches with their IDs.
+Items are addressed by their Emby ID, which the search and list tools return. Tools that take one item, collection or playlist also accept its exact title, in any letter case. When no title matches exactly, or more than one does, the error lists the matches with their IDs.
 
 Watched state, favourites and resume points belong to one Emby user. Tools use the default user (`EMBY_USER`, or the first administrator) unless you name someone: *"What has Alex not watched yet?"*
 
@@ -171,7 +171,7 @@ Playlists are ordered lists, such as a film marathon or a run of episodes. Each 
 
 ## Watched state and favourites
 
-Both are per user. `emby_set_played` marks up to 500 items watched or unwatched, optionally with the date watched. Marking a series or season marks all its episodes. `emby_set_favorite` adds items to a user's favourites or takes them out. `emby_list_users` shows the users and which one the tools use by default.
+Both are per user. `emby_set_played` marks up to 500 items watched or unwatched, optionally with the date watched. Marking a series or season marks all its episodes, even if only some were watched. `emby_set_favorite` adds items to a user's favourites or takes them out. `emby_list_users` shows the users and which one the tools use by default.
 
 > *"Mark the whole of season 1 as watched for Alex."*
 
@@ -208,7 +208,7 @@ Ask the assistant to "show me what you'd do first", or to do a dry run, before a
 
 ## The raw API tool
 
-`emby_api_request` (toolset `raw`) calls any path of Emby's REST API, for anything the other tools don't cover. The paths are in your server's own API description at `/emby/openapi.json`. Without `EMBY_ALLOW_WRITES` it only allows `GET`. With writes on it allows `POST` too, with **no validation**, so it's marked destructive, and deletes, server restarts and changes to users, API keys, plugins, library folders and the server configuration also need `EMBY_ALLOW_DELETES`. It never deletes library items, since Emby would delete their media files. It isn't part of `EMBY_TOOLSETS=all` (the default): add it by name, for example `all,raw`. Access tokens, API keys and passwords are redacted from what it returns, and a very large response is cut short with a note to ask for less.
+`emby_api_request` (toolset `raw`) calls any path of Emby's REST API, for anything the other tools don't cover. The paths are in your server's own API description at `/emby/openapi.json`. Without `EMBY_ALLOW_WRITES` it only allows `GET`. With writes on it allows `POST` too, with **no validation**, so it's marked destructive, and deletes, server restarts and changes to users, API keys, plugins, library folders and the server configuration also need `EMBY_ALLOW_DELETES`. It never deletes library items or live TV recordings, since Emby would delete their media files. It isn't part of `EMBY_TOOLSETS=all` (the default): add it by name, for example `all,raw`. Access tokens, API keys and passwords are redacted from what it returns, and a very large response is cut short with a note to ask for less.
 
 ## Tips for good results
 

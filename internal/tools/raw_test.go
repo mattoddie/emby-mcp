@@ -19,7 +19,7 @@ func TestRawGates(t *testing.T) {
 		t.Errorf("GET: %v", out)
 	}
 	h.fails("emby_api_request", map[string]any{"method": "POST", "path": "/Library/Refresh"}, "writes are disabled")
-	for _, p := range []string{"/Items/../System", "/Items/%2e%2e/x", "/Items//x", "Items", "/Items?x=1", "/Items/%252e", "/Items/a\nb"} {
+	for _, p := range []string{"/Items/../System", "/Items/%2e%2e/x", "/Items//x", "Items", "", "/Items/.", "/Items?x=1", "/Items/%252e", "/Items/a\nb"} {
 		h.fails("emby_api_request", map[string]any{"path": p}, "path")
 	}
 

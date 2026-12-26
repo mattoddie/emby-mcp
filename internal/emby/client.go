@@ -13,12 +13,14 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/mattoddie/emby-mcp/internal/config"
@@ -34,9 +36,12 @@ type Obj = map[string]any
 type Error struct {
 	Status  int
 	Message string
+	cause   error // the context's error when the call was cancelled, if any
 }
 
 func (e *Error) Error() string { return e.Message }
+
+func (e *Error) Unwrap() error { return e.cause }
 
 // StatusOf returns the HTTP status of an API error, or 0.
 func StatusOf(err error) int {
@@ -48,6 +53,8 @@ func StatusOf(err error) int {
 }
 
 const maxRetries = 3
+
+const mayHaveBeenMade = " The change may have been made: check in Emby before trying again."
 
 // maxResponseBytes bounds every response body read from Emby. A variable so tests can lower it.
 var maxResponseBytes = 64 << 20
@@ -161,8 +168,15 @@ func (c *Client) Do(ctx context.Context, method, path string, q url.Values, body
 	if len(q) > 0 {
 		full += "?" + q.Encode()
 	}
+	// Once a change has gone out, only a clear answer says whether Emby made it.
+	unsure := ""
+	if method != http.MethodGet {
+		unsure = mayHaveBeenMade
+	}
 	for attempt := 0; ; attempt++ {
-		req, err := http.NewRequestWithContext(ctx, method, full, bytes.NewReader(payload))
+		var connected atomic.Bool
+		traced := httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{GotConn: func(httptrace.GotConnInfo) { connected.Store(true) }})
+		req, err := http.NewRequestWithContext(traced, method, full, bytes.NewReader(payload))
 		if err != nil {
 			return err
 		}
@@ -174,6 +188,13 @@ func (c *Client) Do(ctx context.Context, method, path string, q url.Values, body
 		}
 		resp, err := c.http.Do(req)
 		if err != nil {
+			if connected.Load() && unsure != "" {
+				cause := networkCause(err)
+				if ctx.Err() != nil {
+					cause = ctx.Err().Error()
+				}
+				return &Error{Message: fmt.Sprintf("%s %s: no answer from Emby: %s.%s", method, path, strings.TrimSuffix(cause, "."), unsure), cause: ctx.Err()}
+			}
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
@@ -182,7 +203,7 @@ func (c *Client) Do(ctx context.Context, method, path string, q url.Values, body
 		data, err := readBody(resp.Body)
 		resp.Body.Close()
 		if err != nil {
-			return &Error{Status: resp.StatusCode, Message: fmt.Sprintf("%s %s: could not read Emby's answer: %v", method, path, err)}
+			return &Error{Status: resp.StatusCode, Message: fmt.Sprintf("%s %s: could not read Emby's answer: %v.%s", method, path, err, unsure)}
 		}
 		if resp.StatusCode/100 == 2 {
 			if out == nil || len(bytes.TrimSpace(data)) == 0 {
@@ -193,7 +214,7 @@ func (c *Client) Do(ctx context.Context, method, path string, q url.Values, body
 					*p = strings.TrimSpace(string(data))
 					return nil
 				}
-				return fmt.Errorf("%s %s: unexpected response: %w", method, path, err)
+				return fmt.Errorf("%s %s: unexpected response: %w.%s", method, path, err, unsure)
 			}
 			return nil
 		}
@@ -212,9 +233,13 @@ func (c *Client) Do(ctx context.Context, method, path string, q url.Values, body
 			}
 			continue
 		}
+		advice := hint(resp.StatusCode)
+		if resp.StatusCode >= 500 && unsure != "" {
+			advice = unsure
+		}
 		return &Error{
 			Status:  resp.StatusCode,
-			Message: fmt.Sprintf("%s %s failed (HTTP %d): %s.%s", method, path, resp.StatusCode, errorMessage(resp.StatusCode, data), hint(resp.StatusCode)),
+			Message: fmt.Sprintf("%s %s failed (HTTP %d): %s.%s", method, path, resp.StatusCode, errorMessage(resp.StatusCode, data), advice),
 		}
 	}
 }

@@ -213,7 +213,11 @@ func register[In any](c *Context, d Def, ask func(ctx context.Context, in *In) (
 		}
 		out, err := h(ctx, in)
 		if dry != nil && err == nil {
-			return textResult(dryRunResult(dry.Requests(), out)), nil, nil
+			res := any(dryRunResult(dry.Requests(), out))
+			if d.Toolset == "raw" { // the body can hold passwords, as its results can
+				res = redactSecrets(normJSON(res))
+			}
+			return textResult(res), nil, nil
 		}
 		if err != nil {
 			// A handler that fails part way returns what it did as well, so the

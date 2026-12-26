@@ -163,13 +163,15 @@ func registerCollections(c *Context) {
 		}
 		id := emby.Str(res, "Id")
 		out["id"] = id
-		if ov := strings.TrimSpace(a.Overview); ov != "" && id != "" {
-			if item, err := cl.Item(ctx, uid, id); err == nil {
+		if ov := strings.TrimSpace(a.Overview); ov != "" {
+			item, err := cl.Item(ctx, uid, id)
+			if err == nil {
 				body := cloneObj(item)
 				body["Overview"] = ov
-				if err := cl.Post(ctx, "/Items/"+id, nil, body, nil); err != nil {
-					out["note"] = "Created, but setting the description failed: " + err.Error()
-				}
+				err = cl.Post(ctx, "/Items/"+id, nil, body, nil)
+			}
+			if err != nil {
+				out["note"] = "Created, but setting the description failed: " + err.Error()
 			}
 		}
 		return out, nil
