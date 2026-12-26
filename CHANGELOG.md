@@ -6,6 +6,10 @@ For emby-mcp, the "public API" is the set of tool names, their arguments, the pr
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-26
+
+This release stops the raw API tool from deleting media files, hides more secrets, and asks you to confirm deletes. It has **breaking changes**: see Changed below. emby-mcp still has 34 tools (17 read, 15 write and 2 delete) and 6 prompts.
+
 If you've enabled the raw API tool and use the [audit log](docs/configuration.md#audit-log), check old logs for user passwords, profile PINs and Emby API keys before you share them, and change any that others could have read.
 
 ### Security
@@ -92,7 +96,8 @@ First release, tested against Emby Server 4.10.2. emby-mcp has 34 tools in 7 too
 - Multi-arch distroless Docker image (`linux/amd64`, `linux/arm64`) that keeps no state, published to GHCR with SBOM and provenance attestation, Claude Desktop extension bundles (`.mcpb`), release binaries for macOS, Linux and Windows, a Homebrew formula (`mattoddie/tap/emby-mcp`) and a listing in the MCP Registry.
 - An in-memory mock Emby for tests, and documentation including a tool reference generated from the code.
 
-[Unreleased]: https://github.com/mattoddie/emby-mcp/compare/v0.1.4...HEAD
+[Unreleased]: https://github.com/mattoddie/emby-mcp/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/mattoddie/emby-mcp/compare/v0.1.4...v0.2.0
 [0.1.4]: https://github.com/mattoddie/emby-mcp/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/mattoddie/emby-mcp/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/mattoddie/emby-mcp/compare/v0.1.1...v0.1.2
