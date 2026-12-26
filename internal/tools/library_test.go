@@ -113,7 +113,7 @@ func TestGetItem(t *testing.T) {
 		t.Errorf("by title: %v", out["id"])
 	}
 	h.fails("emby_get_item", map[string]any{"item": "Nonexistent Film"}, "no item called")
-	h.fails("emby_get_item", map[string]any{"item": "home"}, "more than one") // Home Alone and home_video_2019
+	h.fails("emby_get_item", map[string]any{"item": "home"}, "did you mean") // Home Alone and home_video_2019
 }
 
 func TestListValues(t *testing.T) {

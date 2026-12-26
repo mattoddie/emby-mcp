@@ -103,6 +103,10 @@ The certificate has changed, for example after it was renewed. Check the new fin
 
 The tool was given a title or something else where it needs an ID. The assistant should find the ID with `emby_search_items` first.
 
+**`no item is called exactly "…"; did you mean one of these? Give its ID: …`**
+
+Only part of the title matched. Use the full title, or one of the IDs listed.
+
 **`"…" matches more than one item; give the ID of one of: …`**
 
 A title matches several items, such as a film and its remake. Use one of the IDs listed.
@@ -114,6 +118,10 @@ Split the change into several calls. The assistant normally does this itself.
 **`delete a collection needs the user's confirmation, and this client can't ask them. …`** (or a playlist, or a metadata refresh)
 
 Deletes and "replace all" refreshes ask you first, but your MCP client doesn't support that (elicitation), or it connects over HTTP with an MCP protocol version before 2026-07-28. Tell the assistant you agree, and it can call again with `confirm: true`. Before a "replace all" refresh, lock the fields you want to keep. See [Confirming what can't be undone](usage.md#confirming-what-cant-be-undone) and [Locks and metadata refreshes](usage.md#locks-and-metadata-refreshes).
+
+**`… no answer from Emby: … The change may have been made: check in Emby before trying again.`**
+
+The request went out, but the answer was lost, so emby-mcp can't tell whether Emby made the change. Look in Emby first: trying again could, for example, create a second playlist.
 
 **`there is already a collection called "…" (id …)`**
 

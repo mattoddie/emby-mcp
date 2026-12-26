@@ -53,7 +53,7 @@ func registerUsers(c *Context) {
 
 	add(c, Def{
 		Toolset: "users", Name: "emby_set_played", Title: "Mark played or unplayed",
-		Description: "Mark items as watched or unwatched for a user (up to 500 per call). Marking a series or season marks all its episodes. Watched state is per user.",
+		Description: "Mark items as watched or unwatched for a user (up to 500 per call). Marking a series or season marks all its episodes, even if only some were watched. Watched state is per user.",
 		Gate:        Write, Idempotent: true,
 	}, func(ctx context.Context, a struct {
 		ItemIDs []string `json:"item_ids" jsonschema:"IDs of the items"`
@@ -78,8 +78,10 @@ func registerUsers(c *Context) {
 			}
 			q.Set("DatePlayed", t.Format("20060102150405"))
 		}
-		return userDataChange(ctx, c, uid, ids, func(id string, ud Obj) (bool, error) {
-			if emby.Bool(ud, "Played") == a.Played {
+		return userDataChange(ctx, c, uid, ids, func(id string, item, ud Obj) (bool, error) {
+			// A series counts as unplayed until every episode is played, so unplayed says
+			// nothing about the episodes inside it.
+			if emby.Bool(ud, "Played") == a.Played && (a.Played || singleTypes[emby.Str(item, "Type")]) {
 				return false, nil
 			}
 			path := "/Users/" + uid + "/PlayedItems/" + id
@@ -108,7 +110,7 @@ func registerUsers(c *Context) {
 			return nil, err
 		}
 		uid := emby.Str(user, "Id")
-		return userDataChange(ctx, c, uid, ids, func(id string, ud Obj) (bool, error) {
+		return userDataChange(ctx, c, uid, ids, func(id string, _, ud Obj) (bool, error) {
 			if emby.Bool(ud, "IsFavorite") == a.Favorite {
 				return false, nil
 			}
@@ -122,7 +124,7 @@ func registerUsers(c *Context) {
 }
 
 // userDataChange applies fn to each item with its current user data.
-func userDataChange(ctx context.Context, c *Context, uid string, ids []string, fn func(id string, ud Obj) (bool, error), verb, userName string) (any, error) {
+func userDataChange(ctx context.Context, c *Context, uid string, ids []string, fn func(id string, item, ud Obj) (bool, error), verb, userName string) (any, error) {
 	found, err := c.Client.ItemsByID(ctx, uid, ids, "UserData")
 	if err != nil {
 		return nil, err
@@ -146,7 +148,7 @@ func userDataChange(ctx context.Context, c *Context, uid string, ids []string, f
 		if emby.IsDryRun(ctx) {
 			emby.SetCurrent(ctx, ud)
 		}
-		ch, err := fn(id, ud)
+		ch, err := fn(id, found[id], ud)
 		changed[idx[id]] = ch
 		return err
 	})

@@ -44,7 +44,7 @@ Find and read: server and library overview, search with rich filters, item detai
 
 🟢 read
 
-Everything about one item: title, original title, year and premiere date, ratings, runtime, plot, tagline, genres, tags, studios, the collections it's in, directors, writers and cast, provider IDs (TMDb, IMDb, TVDb), date added, file path, media (resolution, HDR, codecs, audio and subtitle tracks, size), locked metadata fields, and the user's watched state and progress. Give the ID, or a title that matches one item.
+Everything about one item: title, original title, year and premiere date, ratings, runtime, plot, tagline, genres, tags, studios, the collections it's in, directors, writers and cast, provider IDs (TMDb, IMDb, TVDb), date added, file path, media (resolution, HDR, codecs, audio and subtitle tracks, size), locked metadata fields, and the user's watched state and progress. Give the ID, or its exact title.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -470,7 +470,7 @@ Add items to a user's favourites, or take them out (up to 500 per call). Favouri
 
 🟠 write
 
-Mark items as watched or unwatched for a user (up to 500 per call). Marking a series or season marks all its episodes. Watched state is per user.
+Mark items as watched or unwatched for a user (up to 500 per call). Marking a series or season marks all its episodes, even if only some were watched. Watched state is per user.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -559,7 +559,7 @@ A raw API escape hatch for anything the other tools don't cover. It isn't part o
 
 🟢 read · destructive
 
-Call any path of Emby's REST API directly, for anything the other tools don't cover. Paths are listed in the server's own API documentation at /emby/openapi.json. Secrets in responses (access tokens, API keys, passwords) are redacted. All methods are allowed, including restarts and changes to users and API keys, but never deleting library items (which would delete media files). Changes go straight to Emby with no checks: confirm them with the user first.
+Call any path of Emby's REST API directly, for anything the other tools don't cover. Paths are listed in the server's own API documentation at /emby/openapi.json. Secrets in responses (access tokens, API keys, passwords) are redacted. All methods are allowed, including restarts and changes to users and API keys, but never deleting library items or recordings (which would delete media files). Changes go straight to Emby with no checks: confirm them with the user first.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|

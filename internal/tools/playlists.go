@@ -97,7 +97,7 @@ func registerPlaylists(c *Context) {
 			return nil, err
 		}
 		q := url.Values{"Name": {names[0]}, "UserId": {uid}}
-		mediaType := a.MediaType
+		mediaType, count := a.MediaType, 0
 		if len(a.ItemIDs) > 0 {
 			ids, err := cleanIDs(a.ItemIDs, "item")
 			if err != nil {
@@ -117,6 +117,7 @@ func registerPlaylists(c *Context) {
 				}
 			}
 			q.Set("Ids", strings.Join(ids, ","))
+			count = len(ids)
 		}
 		if mediaType != "Audio" {
 			mediaType = "Video"
@@ -126,7 +127,7 @@ func registerPlaylists(c *Context) {
 		if err := cl.Post(ctx, "/Playlists", q, nil, &res); err != nil {
 			return nil, err
 		}
-		out := Obj{"done": true, "name": names[0], "items": len(a.ItemIDs), "media_type": mediaType}
+		out := Obj{"done": true, "name": names[0], "items": count, "media_type": mediaType}
 		if id := emby.Str(res, "Id"); id != "" {
 			out["id"] = id
 		}

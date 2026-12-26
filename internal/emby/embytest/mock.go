@@ -46,6 +46,10 @@ type Server struct {
 	Favorite map[string]map[string]bool
 	// Fail makes the given "METHOD /path" answer this status.
 	Fail map[string]int
+	// FailLate makes the given "METHOD /path" do its work and then answer this status.
+	FailLate map[string]int
+	// Hook, when set, sees each request before it is answered.
+	Hook func(method, path string)
 	// DropOnUpdate, when set, is a field POST /Items/{id} "loses", to test the safety checks.
 	DropOnUpdate string
 	// RelinkOnUpdate makes POST /Items/{id} link the first person to another
@@ -56,12 +60,15 @@ type Server struct {
 // New starts a mock with a small library.
 func New(t *testing.T) *Server {
 	t.Helper()
-	s := &Server{Items: map[string]map[string]any{}, nextID: 1000, Played: map[string]map[string]bool{AdminID: {}, GuestID: {}}, Favorite: map[string]map[string]bool{AdminID: {}, GuestID: {}}, Fail: map[string]int{}}
+	s := &Server{Items: map[string]map[string]any{}, nextID: 1000, Played: map[string]map[string]bool{AdminID: {}, GuestID: {}}, Favorite: map[string]map[string]bool{AdminID: {}, GuestID: {}}, Fail: map[string]int{}, FailLate: map[string]int{}}
 	s.seed()
 	s.Server = httptest.NewServer(http.HandlerFunc(s.handle))
 	t.Cleanup(s.Close)
 	return s
 }
+
+// Add puts another item in the library and returns its ID.
+func (s *Server) Add(item map[string]any) string { return s.add(item) }
 
 func (s *Server) add(item map[string]any) string {
 	id, _ := item["Id"].(string)
@@ -160,6 +167,14 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 	if r.Header.Get("X-Emby-Token") != APIKey {
 		http.Error(w, "Access token is invalid or expired.", http.StatusUnauthorized)
 		return
+	}
+	if s.Hook != nil {
+		s.Hook(r.Method, path)
+	}
+	if code := s.FailLate[r.Method+" "+path]; code != 0 {
+		real := w
+		w = httptest.NewRecorder()
+		defer http.Error(real, "Simulated failure", code)
 	}
 	if code := s.Fail[r.Method+" "+path]; code != 0 {
 		http.Error(w, "Simulated failure", code)

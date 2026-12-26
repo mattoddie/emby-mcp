@@ -24,18 +24,51 @@ var rawDangerous = []*regexp.Regexp{
 	regexp.MustCompile(`(?i)/delete$`),
 	regexp.MustCompile(`(?i)^/system/(restart|shutdown)$`),
 	regexp.MustCompile(`(?i)^/auth/`),
-	regexp.MustCompile(`(?i)^/users/[^/]+/(password|policy|configuration|easypassword|connect)`),
-	regexp.MustCompile(`(?i)^/users/new$`),
+	regexp.MustCompile(`(?i)^/users/[^/]+/(password|policy|configuration|easypassword|connect|authenticate)`),
+	regexp.MustCompile(`(?i)^/users/[^/]+$`),
+	regexp.MustCompile(`(?i)^/users/forgotpassword/`),
+	regexp.MustCompile(`(?i)^/startup/`), // the setup wizard, which renames the first user and sets their password
 	regexp.MustCompile(`(?i)^/library/virtualfolders`),
 	regexp.MustCompile(`(?i)^/packages/installed`),
 	regexp.MustCompile(`(?i)^/plugins/`),
 	regexp.MustCompile(`(?i)^/system/configuration`),
 }
 
-// rawItemDelete matches requests that delete library items, which takes the
-// media files with them. The raw tool never sends them: the delete tools
-// remove collections and playlists, and nothing in emby-mcp deletes media.
-var rawItemDelete = regexp.MustCompile(`(?i)^/items(/[^/]+)?/delete$`)
+// rawMediaDelete matches requests that delete library items or live TV recordings, which takes
+// the media files with them. The raw tool never sends them: the delete tools remove collections
+// and playlists, and nothing in emby-mcp deletes media.
+var (
+	rawMediaDelete = regexp.MustCompile(`(?i)^/(items|livetv/recordings)(/[^/]+)?/delete$`)
+	rawMediaPath   = regexp.MustCompile(`(?i)^/(items|livetv/recordings)(/|$)`)
+)
+
+// Emby also answers under these prefixes, more than one deep.
+var rawPrefix = regexp.MustCompile(`(?i)^(/(emby|mediabrowser))+(/|$)`)
+
+// rawFormat is an ending such as .json, which Emby drops before it looks up a path.
+var rawFormat = regexp.MustCompile(`(\.[0-9A-Za-z]*)+$`)
+
+// normalRawPath is the plain form of a decoded path: Emby also accepts a prefix and trailing
+// slashes, which would get a path past the checks. This form is checked and sent.
+func normalRawPath(p string) string {
+	if m := rawPrefix.FindString(p); m != "" {
+		p = "/" + p[len(m):]
+	}
+	if t := strings.TrimRight(p, "/"); t != "" {
+		p = t
+	}
+	return p
+}
+
+// plainPath is a path of visible ASCII only. Emby compares paths by the rules of its language, which
+// ignore invisible characters such as a soft hyphen, so those would get a path past the checks.
+var plainPath = regexp.MustCompile(`^[!-~]+$`)
+
+// holdsRedacted says whether any of vs contains a value that redactSecrets hid.
+func holdsRedacted(vs ...any) bool {
+	b, err := json.Marshal(vs)
+	return err == nil && strings.Contains(string(b), "[redacted]")
+}
 
 // rawMaxOutput is the most JSON the raw tool returns.
 const rawMaxOutput = 400 << 10
@@ -44,7 +77,7 @@ func registerRaw(c *Context) {
 	desc := "Call any path of Emby's REST API directly, for anything the other tools don't cover. Paths are listed in the server's own API documentation at /emby/openapi.json. Secrets in responses (access tokens, API keys, passwords) are redacted. "
 	switch {
 	case c.AllowWrites && c.AllowDeletes:
-		desc += "All methods are allowed, including restarts and changes to users and API keys, but never deleting library items (which would delete media files). Changes go straight to Emby with no checks: confirm them with the user first."
+		desc += "All methods are allowed, including restarts and changes to users and API keys, but never deleting library items or recordings (which would delete media files). Changes go straight to Emby with no checks: confirm them with the user first."
 	case c.AllowWrites:
 		desc += "GET and POST are allowed; deleting, restarting the server and changing users, API keys, plugins or library folders need EMBY_ALLOW_DELETES. Changes go straight to Emby: confirm them with the user first."
 	default:
@@ -65,14 +98,16 @@ func registerRaw(c *Context) {
 		if err != nil {
 			return nil, errors.New("path is not validly percent-encoded")
 		}
-		if len(p) >= 5 && strings.EqualFold(p[:5], "/emby") && (len(p) == 5 || p[5] == '/') {
-			p = p[5:]
-		}
 		if err := checkRawPath(p); err != nil {
 			return nil, err
 		}
-		if method != "GET" && (rawItemDelete.MatchString(p) || (method == "DELETE" && strings.HasPrefix(strings.ToLower(p), "/items"))) {
-			return nil, errors.New("emby-mcp never deletes library items, because Emby deletes their media files too. To delete a collection or playlist, use emby_delete_collection or emby_delete_playlist")
+		if method != "GET" && !plainPath.MatchString(p) {
+			return nil, fmt.Errorf("the path of a %s request must be plain letters, digits and punctuation: no spaces, accents or invisible characters", method)
+		}
+		p = normalRawPath(p)
+		plain := rawFormat.ReplaceAllString(p, "")
+		if method != "GET" && (rawMediaDelete.MatchString(plain) || (method == "DELETE" && rawMediaPath.MatchString(plain))) {
+			return nil, errors.New("emby-mcp never deletes library items or recordings, because Emby deletes their media files too. To delete a collection or playlist, use emby_delete_collection or emby_delete_playlist")
 		}
 		switch {
 		case method == "GET":
@@ -80,8 +115,11 @@ func registerRaw(c *Context) {
 			return nil, errors.New("method must be GET, POST or DELETE")
 		case !c.AllowWrites:
 			return nil, errors.New("writes are disabled. Set EMBY_ALLOW_WRITES=true to allow requests other than GET")
-		case (method == "DELETE" || dangerousPath(p)) && !c.AllowDeletes:
+		case (method == "DELETE" || dangerousPath(plain)) && !c.AllowDeletes:
 			return nil, fmt.Errorf("%s %s deletes something, restarts the server or changes users, API keys, plugins or library folders, which needs EMBY_ALLOW_DELETES=true", method, p)
+		}
+		if method != "GET" && holdsRedacted(a.Query, a.Body) {
+			return nil, errors.New("the request contains [redacted], which stands for a secret that was hidden from you. Sending it would replace the real value: leave that field out if Emby allows it, or ask the user to make this change in Emby")
 		}
 		q := url.Values{}
 		for k, v := range a.Query {
