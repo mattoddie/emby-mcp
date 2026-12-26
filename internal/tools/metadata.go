@@ -98,27 +98,24 @@ func registerMetadata(c *Context) {
 			return Obj{"done": true, "changed": 0, "note": fmt.Sprintf("No items have the tag %q.", from)}, nil
 		}
 		out := Obj{"from": from, "to": to, "items": len(ids)}
-		var all []itemResult
+		changed, failed := []itemResult{}, []itemResult(nil)
 		for start := 0; start < len(ids); start += maxBatch {
-			batch := ids[start:min(start+maxBatch, len(ids))]
-			// A change of case only: remove first, or the add would be a no-op.
-			first, second := func() (any, error) { return changeTags(ctx, c, batch, []string{to}, true, false) },
-				func() (any, error) { return changeTags(ctx, c, batch, []string{from}, false, false) }
-			if strings.EqualFold(from, to) {
-				first, second = second, first
-			}
-			r1, err := first()
+			done, bad, err := renameTag(ctx, c, ids[start:min(start+maxBatch, len(ids))], from, to)
+			changed, failed = append(changed, done...), append(failed, bad...)
 			if err != nil {
-				return out, err
+				out["done"], out["changed_count"], out["failed"] = false, len(changed), failed
+				return out, fmt.Errorf("stopped after %d of %d items: %w", start, len(ids), err)
 			}
-			r2, err := second()
-			if err != nil {
-				return out, err
-			}
-			all = append(all, mergeResults(r1, r2)...)
 		}
-		out["done"] = true
-		out["changed"] = all
+		out["done"] = len(failed) == 0
+		if len(changed) > maxShown {
+			out["changed_note"] = fmt.Sprintf("Showing the first %d of %d changed items.", maxShown, len(changed))
+			changed = changed[:maxShown]
+		}
+		out["changed"] = changed
+		if len(failed) > 0 {
+			out["failed"] = failed
+		}
 		return out, nil
 	})
 
@@ -384,25 +381,107 @@ func registerMetadata(c *Context) {
 	})
 }
 
+// maxShown is the most changed items a bulk result lists.
+const maxShown = 100
+
+// renameTag gives items the tag to in place of from. An item only loses from once it has to, so
+// a failure doesn't cost it the tag.
+func renameTag(ctx context.Context, c *Context, ids []string, from, to string) (changed, failed []itemResult, err error) {
+	// Emby ignores case in tags, so for a change of case only, the old spelling has to go first.
+	caseOnly := strings.EqualFold(from, to)
+	step := func(ids []string, adding bool) ([]itemResult, error) {
+		tag := from
+		if adding {
+			tag = to
+		}
+		_, results, err := applyTags(ctx, c, ids, []string{tag}, adding, false)
+		return results, err
+	}
+	first, err := step(ids, !caseOnly)
+	if err != nil {
+		return nil, nil, err
+	}
+	results := map[string]*itemResult{}
+	for i := range first {
+		results[first[i].ID] = &first[i]
+	}
+	var next []string
+	for _, id := range ids {
+		if r := results[id]; r != nil && r.Error != "" {
+			failed = append(failed, *r)
+			continue
+		}
+		next = append(next, id)
+	}
+	if len(next) == 0 {
+		return nil, failed, nil
+	}
+	second, err := step(next, caseOnly)
+	if err != nil {
+		if caseOnly {
+			err = fmt.Errorf("the tag %q was removed from %s, but %q couldn't be added: %w", from, plural(len(next), "item"), to, err)
+		}
+		return nil, failed, err
+	}
+	for _, r := range second {
+		if have := results[r.ID]; have != nil {
+			r.Change = append(have.Change, r.Change...)
+		}
+		if r.Error != "" {
+			if caseOnly {
+				r.Error = fmt.Sprintf("%q was removed, but %q couldn't be added, so the item has neither. Add it with emby_add_tags. %s", from, to, r.Error)
+			}
+			failed = append(failed, r)
+			delete(results, r.ID)
+			continue
+		}
+		results[r.ID] = &r
+	}
+	for _, id := range next {
+		if r := results[id]; r != nil && r.Error == "" {
+			changed = append(changed, *r)
+		}
+	}
+	return changed, failed, nil
+}
+
 // changeTags adds (or removes) tags on items, skipping items that already
 // have (or don't have) them. lock also locks the Tags field.
 func changeTags(ctx context.Context, c *Context, rawIDs, rawTags []string, adding, lock bool) (any, error) {
+	out, changed, err := applyTags(ctx, c, rawIDs, rawTags, adding, lock)
+	if err != nil {
+		return nil, err
+	}
+	if len(changed) > maxShown {
+		// Failures first, so they're never the ones left out.
+		sort.SliceStable(changed, func(i, j int) bool { return changed[i].Error != "" && changed[j].Error == "" })
+		out["items_note"] = fmt.Sprintf("Showing the first %d of %d changed items.", maxShown, len(changed))
+		changed = changed[:maxShown]
+	}
+	if len(changed) > 0 {
+		out["items"] = changed
+	}
+	return out, nil
+}
+
+// applyTags does changeTags' work and returns the summary and every item it changed or failed on.
+func applyTags(ctx context.Context, c *Context, rawIDs, rawTags []string, adding, lock bool) (Obj, []itemResult, error) {
 	cl := c.Client
 	ids, err := cleanIDs(rawIDs, "item")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	tags, err := cleanNames(rawTags, "tag", 20)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	uid, err := cl.UserID(ctx, "")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	items, err := cl.ItemsByID(ctx, uid, ids, "Tags,TagItems")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	type job struct {
 		i        int
@@ -496,21 +575,13 @@ func changeTags(ctx context.Context, c *Context, rawIDs, rawTags []string, addin
 		}
 	}
 	out := Obj{"done": failed == 0 && len(missing) == 0, "tags": tags, "changed": len(changed) - failed, "already_" + map[bool]string{true: "tagged", false: "untagged"}[adding]: unchanged}
-	if len(changed) > 0 {
-		if len(changed) > 100 {
-			out["items"] = changed[:100]
-			out["items_note"] = fmt.Sprintf("Showing the first 100 of %d changed items.", len(changed))
-		} else {
-			out["items"] = changed
-		}
-	}
 	if failed > 0 {
 		out["failed"] = failed
 	}
 	if len(missing) > 0 {
 		out["not_found"] = missing
 	}
-	return out, nil
+	return out, changed, nil
 }
 
 // lockField adds field to an item's LockedFields, if it isn't there already.
@@ -599,32 +670,6 @@ func relinkedPeople(before, after Obj) []string {
 		if old, ok := ids[key(p)]; ok && old != "" && emby.Str(p, "Id") != "" && old != emby.Str(p, "Id") {
 			out = append(out, fmt.Sprintf("%s (%s)", emby.Str(p, "Name"), or(emby.Str(p, "Role"), emby.Str(p, "Type"))))
 		}
-	}
-	return out
-}
-
-func mergeResults(results ...any) []itemResult {
-	byID := map[string]*itemResult{}
-	var order []string
-	for _, r := range results {
-		o, _ := r.(Obj)
-		list, _ := o["items"].([]itemResult)
-		for _, it := range list {
-			if byID[it.ID] == nil {
-				cp := it
-				byID[it.ID] = &cp
-				order = append(order, it.ID)
-				continue
-			}
-			byID[it.ID].Change = append(byID[it.ID].Change, it.Change...)
-			if it.Error != "" {
-				byID[it.ID].Error = it.Error
-			}
-		}
-	}
-	out := make([]itemResult, 0, len(order))
-	for _, id := range order {
-		out = append(out, *byID[id])
 	}
 	return out
 }

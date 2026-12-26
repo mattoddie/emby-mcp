@@ -9,6 +9,7 @@ import (
 	"io"
 	"log"
 	"os"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -107,6 +108,7 @@ func (l *auditLog) record(tool string, raw json.RawMessage, confirmation string,
 	case "declined":
 		e.Outcome = "declined"
 	}
+	e.Error = redactText(e.Error)
 	line, merr := json.Marshal(e)
 	if merr != nil {
 		l.warn(merr)
@@ -144,7 +146,7 @@ func (l *auditLog) warn(err any) {
 }
 
 // redactSecrets copies decoded JSON with the values of passwords, tokens,
-// API keys and secrets replaced by "[redacted]".
+// API keys and secrets replaced by "[redacted]", also inside links and JSON strings.
 func redactSecrets(v any) any {
 	switch x := v.(type) {
 	case map[string]any:
@@ -169,13 +171,37 @@ func redactSecrets(v any) any {
 			out[i] = redactSecrets(val)
 		}
 		return out
+	case string:
+		return redactText(x)
 	}
 	return v
 }
 
+var (
+	// urlSecretRe is a secret in a link's query string, such as the API key in the stream links
+	// Emby returns.
+	urlSecretRe = regexp.MustCompile(`(?i)([?&](?:api_?key|access_?token|x-emby-token|x-mediabrowser-token|token|password|pw)=)[^&\s"'<>]+`)
+	// authKeyRe is an API key in a path: /Auth/Keys/{key}.
+	authKeyRe = regexp.MustCompile(`(?i)(auth(?:/|%2f)+keys(?:/|%2f)+)[^/%?\s"]+`)
+)
+
+// redactText hides the secrets in a link, a path or a string of JSON.
+func redactText(s string) string {
+	if t := strings.TrimSpace(s); strings.HasPrefix(t, "{") || strings.HasPrefix(t, "[") {
+		var v any
+		if json.Unmarshal([]byte(t), &v) == nil {
+			if b, err := json.Marshal(redactSecrets(v)); err == nil {
+				return string(b)
+			}
+		}
+	}
+	return authKeyRe.ReplaceAllString(urlSecretRe.ReplaceAllString(s, "${1}[redacted]"), "${1}[redacted]")
+}
+
 func secretKey(k string) bool {
 	k = strings.ToLower(k)
-	if k == "pin" || k == "code" {
+	switch k {
+	case "pin", "profilepin", "code", "pw", "currentpw", "newpw":
 		return true
 	}
 	for _, s := range []string{"password", "secret", "token", "apikey", "api_key", "privatekey"} {

@@ -6,6 +6,14 @@ For emby-mcp, the "public API" is the set of tool names, their arguments, the pr
 
 ## [Unreleased]
 
+If you've enabled the raw API tool and use the [audit log](docs/configuration.md#audit-log), check old logs for user passwords, profile PINs and Emby API keys before you share them, and change any that others could have read.
+
+### Security
+
+- The raw API tool (`emby_api_request`, off by default) could be made to delete media files, which it should never do. Emby accepts the same path written in other ways, such as `/Items/{Id}/Delete/` or `/Items/{Id}/Delete.json`, and those got past the check. The same went for the requests that need `EMBY_ALLOW_DELETES`, such as `/System/Shutdown/`. If you use this tool, upgrade, or take `raw` out of `EMBY_TOOLSETS`.
+- The raw API tool never deletes live TV recordings either, because Emby deletes their files. Changing a user (`POST /Users/{Id}`) and signing in as one need `EMBY_ALLOW_DELETES`, like the other changes to users.
+- The audit log no longer includes the passwords in a request that changes one or signs in, profile PINs, or API keys in a path or a link. The raw API tool hides them in its results and dry runs too.
+
 ### Added
 
 - The audit log records `asked_user` for a call that asked you to confirm and `declined` when you said no, and `confirmed_by` (`user`, or `argument` for `confirm: true`) when a confirmed change went ahead.
@@ -15,6 +23,15 @@ For emby-mcp, the "public API" is the set of tool names, their arguments, the pr
 - **Breaking:** `emby_delete_collection`, `emby_delete_playlist` and a `replace_all` refresh with `emby_refresh_item` now ask you to confirm through your MCP client (elicitation), saying what will be lost. Where the client can ask, `confirm: true` no longer goes ahead by itself, so an unattended client that supports elicitation must answer the question. The answer counts once, only for that exact call, and expires after 10 minutes. It works over stdio, and over HTTP for clients on MCP protocol 2026-07-28 or later. Other clients need `confirm: true`, as before.
 - Dry runs of these tools no longer need `confirm: true`.
 - The website and docs moved to [mcp.mattoddie.dev/emby](https://mcp.mattoddie.dev/emby/), next to the other MCP servers. The old address, emby-mcp.mattoddie.dev, redirects there.
+
+### Fixed
+
+- `emby_rename_tag` no longer loses the tag on an item when adding the new one fails, and no longer reports success then. Failures are listed under `failed`, and the result says when it lists only the first 100 changed items.
+- Tools that take a title now only accept the exact one, in any letter case, as documented. Before, "Classics" matched "Christmas Classics" if nothing else did, so the wrong item could be edited or the wrong collection deleted.
+- When a change gets no clear answer from Emby (a timeout, a dropped connection or a server error), the error says it may have been made and to check first.
+- `emby_set_played` with `played: false` works on a series or season that's only partly watched.
+- `emby_create_collection` says so when it can't set the description, and `emby_create_playlist` counts a repeated item once.
+- `emby_add_tags` and `emby_remove_tags` list failed items first, so a long list doesn't leave them out.
 
 ## [0.1.4] - 2026-12-12
 

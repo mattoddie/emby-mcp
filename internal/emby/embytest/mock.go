@@ -63,6 +63,9 @@ func New(t *testing.T) *Server {
 	return s
 }
 
+// Add puts another item in the library and returns its ID.
+func (s *Server) Add(item map[string]any) string { return s.add(item) }
+
 func (s *Server) add(item map[string]any) string {
 	id, _ := item["Id"].(string)
 	if id == "" {
